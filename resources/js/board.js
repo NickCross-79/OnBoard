@@ -147,6 +147,58 @@ function initEcho(boardId, canEdit) {
         });
 }
 
+function renderPresence(container, members) {
+    container.innerHTML = '';
+
+    const list = [...members.values()];
+    const shown = list.slice(0, 5);
+
+    shown.forEach((member) => {
+        const el = document.createElement('span');
+        el.className = 'relative inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold text-white ring-2 ring-white';
+        el.style.backgroundColor = member.color;
+        el.title = `${member.name} is viewing`;
+        el.dataset.presenceUser = member.id;
+        el.textContent = member.initials;
+
+        const dot = document.createElement('span');
+        dot.className = 'absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full bg-green-500 ring-2 ring-white';
+        el.appendChild(dot);
+
+        container.appendChild(el);
+    });
+
+    if (list.length > shown.length) {
+        const more = document.createElement('span');
+        more.className = 'inline-flex h-8 w-8 items-center justify-center rounded-full bg-gray-200 text-xs font-semibold text-gray-600 ring-2 ring-white';
+        more.textContent = `+${list.length - shown.length}`;
+        container.appendChild(more);
+    }
+}
+
+function initPresence(boardId) {
+    const container = document.querySelector('[data-presence-avatars]');
+    if (!container) return;
+
+    const members = new Map();
+    const render = () => renderPresence(container, members);
+
+    window.Echo.join(`board.${boardId}.presence`)
+        .here((users) => {
+            members.clear();
+            users.forEach((user) => members.set(user.id, user));
+            render();
+        })
+        .joining((user) => {
+            members.set(user.id, user);
+            render();
+        })
+        .leaving((user) => {
+            members.delete(user.id);
+            render();
+        });
+}
+
 export function initBoard() {
     const root = document.querySelector('[data-board]');
     if (!root) return;
@@ -160,6 +212,7 @@ export function initBoard() {
 
     updateEmptyHints();
     initEcho(boardId, canEdit);
+    initPresence(boardId);
 }
 
 document.addEventListener('DOMContentLoaded', initBoard);
