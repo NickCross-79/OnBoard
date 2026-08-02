@@ -9,10 +9,15 @@ use App\Http\Requests\StoreCardRequest;
 use App\Http\Requests\UpdateCardRequest;
 use App\Models\Card;
 use App\Models\Column;
+use App\Services\ActivityLogger;
 use Illuminate\Http\RedirectResponse;
 
 class CardController extends Controller
 {
+    public function __construct(private ActivityLogger $activity)
+    {
+    }
+
     public function store(StoreCardRequest $request, Column $column): RedirectResponse
     {
         $card = $column->cards()->create([
@@ -21,6 +26,11 @@ class CardController extends Controller
         ]);
 
         broadcast(new CardCreated($column->board, $card))->toOthers();
+
+        $this->activity->log($column->board, $request->user(), 'card.created', $card, [
+            'card' => $card->title,
+            'column' => $column->name,
+        ]);
 
         return redirect()->route('boards.show', $column->board)
             ->with('status', 'Card added.');
@@ -31,6 +41,10 @@ class CardController extends Controller
         $card->update($request->validated());
 
         broadcast(new CardUpdated($card->column->board, $card))->toOthers();
+
+        $this->activity->log($card->column->board, $request->user(), 'card.updated', $card, [
+            'card' => $card->title,
+        ]);
 
         return redirect()->route('boards.show', $card->column->board)
             ->with('status', 'Card updated.');
@@ -43,9 +57,14 @@ class CardController extends Controller
         $board = $card->column->board;
         $columnId = $card->column_id;
         $cardId = $card->id;
+        $title = $card->title;
         $card->delete();
 
         broadcast(new CardDeleted($board, $cardId, $columnId))->toOthers();
+
+        $this->activity->log($board, request()->user(), 'card.deleted', null, [
+            'card' => $title,
+        ]);
 
         return redirect()->route('boards.show', $board)
             ->with('status', 'Card deleted.');

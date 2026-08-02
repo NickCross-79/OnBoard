@@ -47,7 +47,9 @@ class CardActivity extends Model
         return match ($this->action) {
             'card.created' => sprintf('added “%s” to %s', $card, $meta['column'] ?? 'a column'),
             'card.updated' => sprintf('updated “%s”', $card),
-            'card.moved' => sprintf('moved “%s” from %s to %s', $card, $meta['from'] ?? '?', $meta['to'] ?? '?'),
+            'card.moved' => ($meta['from'] ?? null) === ($meta['to'] ?? null)
+                ? sprintf('reordered “%s” in %s', $card, $meta['to'] ?? '?')
+                : sprintf('moved “%s” from %s to %s', $card, $meta['from'] ?? '?', $meta['to'] ?? '?'),
             'card.deleted' => sprintf('deleted “%s”', $card),
             'column.created' => sprintf('added column %s', $meta['column'] ?? '?'),
             'column.updated' => sprintf('renamed a column to %s', $meta['column'] ?? '?'),
