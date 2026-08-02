@@ -6,10 +6,15 @@ use App\Http\Requests\StoreBoardMemberRequest;
 use App\Http\Requests\UpdateBoardMemberRequest;
 use App\Models\Board;
 use App\Models\User;
+use App\Services\ActivityLogger;
 use Illuminate\Http\RedirectResponse;
 
 class BoardMemberController extends Controller
 {
+    public function __construct(private ActivityLogger $activity)
+    {
+    }
+
     public function store(StoreBoardMemberRequest $request, Board $board): RedirectResponse
     {
         $user = User::where('email', $request->validated('email'))->firstOrFail();
@@ -20,6 +25,11 @@ class BoardMemberController extends Controller
 
         $board->members()->attach($user, ['role' => $request->validated('role')]);
 
+        $this->activity->log($board, $request->user(), 'member.added', null, [
+            'member' => $user->name,
+            'role' => $request->validated('role'),
+        ]);
+
         return back()->with('status', 'Member added.');
     }
 
@@ -28,6 +38,11 @@ class BoardMemberController extends Controller
         abort_if($user->id === $board->user_id, 422, 'The board owner’s role cannot be changed.');
 
         $board->members()->updateExistingPivot($user->id, ['role' => $request->validated('role')]);
+
+        $this->activity->log($board, $request->user(), 'member.updated', null, [
+            'member' => $user->name,
+            'role' => $request->validated('role'),
+        ]);
 
         return back()->with('status', 'Member role updated.');
     }
@@ -39,6 +54,10 @@ class BoardMemberController extends Controller
         abort_if($user->id === $board->user_id, 422, 'The board owner cannot be removed.');
 
         $board->members()->detach($user->id);
+
+        $this->activity->log($board, request()->user(), 'member.removed', null, [
+            'member' => $user->name,
+        ]);
 
         return back()->with('status', 'Member removed.');
     }

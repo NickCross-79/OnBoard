@@ -144,6 +144,18 @@ function initEcho(boardId, canEdit) {
         })
         .listen('ColumnDeleted', (e) => {
             document.querySelector(`[data-column][data-column-id="${e.column.id}"]`)?.remove();
+        })
+        .listen('ActivityLogged', (e) => {
+            const feed = document.querySelector('[data-activity-feed]');
+            if (!feed || feed.querySelector(`[data-activity-id="${e.activity.id}"]`)) return;
+
+            feed.querySelector('[data-activity-empty]')?.remove();
+            feed.insertAdjacentHTML('afterbegin', e.html);
+
+            // Keep the live feed bounded to roughly what the server renders.
+            while (feed.children.length > 30) {
+                feed.lastElementChild.remove();
+            }
         });
 }
 

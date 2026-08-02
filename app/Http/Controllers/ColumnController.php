@@ -9,10 +9,15 @@ use App\Http\Requests\StoreColumnRequest;
 use App\Http\Requests\UpdateColumnRequest;
 use App\Models\Board;
 use App\Models\Column;
+use App\Services\ActivityLogger;
 use Illuminate\Http\RedirectResponse;
 
 class ColumnController extends Controller
 {
+    public function __construct(private ActivityLogger $activity)
+    {
+    }
+
     public function store(StoreColumnRequest $request, Board $board): RedirectResponse
     {
         $column = $board->columns()->create([
@@ -21,6 +26,10 @@ class ColumnController extends Controller
         ]);
 
         broadcast(new ColumnCreated($board, $column))->toOthers();
+
+        $this->activity->log($board, $request->user(), 'column.created', null, [
+            'column' => $column->name,
+        ]);
 
         return redirect()->route('boards.show', $board)
             ->with('status', 'Column added.');
@@ -32,6 +41,10 @@ class ColumnController extends Controller
 
         broadcast(new ColumnUpdated($column->board, $column))->toOthers();
 
+        $this->activity->log($column->board, $request->user(), 'column.updated', null, [
+            'column' => $column->name,
+        ]);
+
         return redirect()->route('boards.show', $column->board)
             ->with('status', 'Column renamed.');
     }
@@ -42,9 +55,14 @@ class ColumnController extends Controller
 
         $board = $column->board;
         $columnId = $column->id;
+        $name = $column->name;
         $column->delete();
 
         broadcast(new ColumnDeleted($board, $columnId))->toOthers();
+
+        $this->activity->log($board, request()->user(), 'column.deleted', null, [
+            'column' => $name,
+        ]);
 
         return redirect()->route('boards.show', $board)
             ->with('status', 'Column deleted.');

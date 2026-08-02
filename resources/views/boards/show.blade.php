@@ -34,7 +34,8 @@
         </div>
     </x-slot>
 
-    <div class="py-6" data-board data-board-id="{{ $board->id }}" data-can-edit="{{ $canEdit ? '1' : '0' }}">
+    <div class="py-6" data-board data-board-id="{{ $board->id }}" data-can-edit="{{ $canEdit ? '1' : '0' }}"
+         x-data="{ showActivity: false }">
         <div class="mx-auto max-w-full px-4 sm:px-6 lg:px-8">
             @if (session('status'))
                 <div class="mb-4 rounded-md bg-green-50 p-4 text-sm text-green-700">{{ session('status') }}</div>
@@ -49,6 +50,16 @@
                 </div>
             @endif
 
+            <div class="mb-3 flex justify-end">
+                <button type="button" x-on:click="showActivity = !showActivity"
+                        class="inline-flex items-center gap-1.5 rounded-md border border-gray-300 bg-white px-3 py-1.5 text-xs font-semibold text-gray-600 shadow-sm hover:bg-gray-50">
+                    <span class="h-1.5 w-1.5 rounded-full bg-green-500"></span>
+                    <span x-text="showActivity ? 'Hide activity' : 'Show activity'">Show activity</span>
+                </button>
+            </div>
+
+            <div class="flex items-start gap-4">
+            <div class="min-w-0 flex-1">
             <div class="flex items-start gap-4 overflow-x-auto pb-4" data-columns>
                 @foreach ($board->columns as $column)
                     @include('boards.partials.column', ['column' => $column, 'board' => $board, 'canEdit' => $canEdit])
@@ -71,6 +82,22 @@
                         This board has no columns yet.
                     </div>
                 @endif
+            </div>
+            </div>
+
+            <aside x-show="showActivity" x-cloak
+                   class="w-80 shrink-0 rounded-lg bg-white p-4 shadow" data-activity-panel>
+                <h3 class="text-sm font-semibold text-gray-700">Activity</h3>
+                <ul class="mt-2 max-h-[70vh] divide-y divide-gray-100 overflow-y-auto" data-activity-feed>
+                    @forelse ($board->activities as $activity)
+                        @include('boards.partials.activity', ['activity' => $activity])
+                    @empty
+                        <li class="py-6 text-center text-xs text-gray-400" data-activity-empty>
+                            No activity yet — changes to cards and columns will show up here.
+                        </li>
+                    @endforelse
+                </ul>
+            </aside>
             </div>
         </div>
     </div>
