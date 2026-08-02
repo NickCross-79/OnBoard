@@ -1,0 +1,34 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Http\Requests\MoveCardRequest;
+use App\Models\Card;
+use App\Models\Column;
+use App\Services\CardMover;
+use Illuminate\Http\JsonResponse;
+
+class CardMoveController extends Controller
+{
+    public function __invoke(MoveCardRequest $request, Card $card, CardMover $mover): JsonResponse
+    {
+        $board = $card->column->board;
+
+        $target = Column::findOrFail($request->validated('column_id'));
+
+        abort_unless($target->board_id === $board->id, 422, 'Target column belongs to a different board.');
+
+        $result = $mover->move($card, $target, $request->validated('position'));
+
+        return response()->json([
+            'card' => [
+                'id' => $result['card']->id,
+                'column_id' => $result['card']->column_id,
+                'position' => $result['card']->position,
+            ],
+            'columns' => collect($result['columns'])
+                ->map(fn ($ids, $columnId) => ['id' => $columnId, 'card_ids' => $ids])
+                ->values(),
+        ]);
+    }
+}
