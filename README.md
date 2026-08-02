@@ -1,66 +1,114 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# OnBoard
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+A self-hostable, real-time collaborative Kanban board built with Laravel 11 and
+Laravel Reverb. Drag a card in one browser window and watch it move in every
+other member's window instantly — with **zero paid third-party services**.
+Everything (websockets, database, auth) runs locally.
 
-## About Laravel
+## Stack
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+| Concern        | Choice                                             |
+| -------------- | -------------------------------------------------- |
+| Framework      | Laravel 11 (PHP 8.2+)                              |
+| Realtime       | Laravel Reverb (self-hosted websockets)            |
+| Frontend       | Blade + Alpine.js, Laravel Echo, SortableJS        |
+| Database       | SQLite (single file, no server)                    |
+| Auth           | Laravel Breeze (session auth)                      |
+| Styling        | Tailwind CSS via Vite                              |
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+## Setup
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+Requirements: PHP 8.2+ (with `pdo_sqlite` and `pcntl`), Composer, Node 18+.
 
-## Learning Laravel
+```bash
+composer install
+cp .env.example .env
+php artisan key:generate
+touch database/database.sqlite
+php artisan migrate --seed
+npm install
+npm run build
+```
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+Then run the app — three processes, no external services:
 
-You may also try the [Laravel Bootcamp](https://bootcamp.laravel.com), where you will be guided through building a modern Laravel application from scratch.
+```bash
+php artisan serve          # http://localhost:8000
+php artisan reverb:start   # websocket server on :8080
+npm run dev                # optional: Vite HMR while developing
+```
 
-If you don't feel like reading, [Laracasts](https://laracasts.com) can help. Laracasts contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+If you built assets with `npm run build`, the third process is optional.
 
-## Laravel Sponsors
+## Demo it
 
-We would like to extend our thanks to the following sponsors for funding Laravel development. If you are interested in becoming a sponsor, please visit the [Laravel Partners program](https://partners.laravel.com).
+The seeder creates two boards and four users (password for all: `password`):
 
-### Premium Partners
+| User               | Product Launch | Website Redesign |
+| ------------------ | -------------- | ---------------- |
+| alice@example.com  | owner          | editor           |
+| ben@example.com    | editor         | owner            |
+| carol@example.com  | editor         | —                |
+| devon@example.com  | viewer         | editor           |
 
-- **[Vehikl](https://vehikl.com/)**
-- **[Tighten Co.](https://tighten.co)**
-- **[WebReinvent](https://webreinvent.com/)**
-- **[Kirschbaum Development Group](https://kirschbaumdevelopment.com)**
-- **[64 Robots](https://64robots.com)**
-- **[Curotec](https://www.curotec.com/services/technologies/laravel/)**
-- **[Cyber-Duck](https://cyber-duck.co.uk)**
-- **[DevSquad](https://devsquad.com/hire-laravel-developers)**
-- **[Jump24](https://jump24.co.uk)**
-- **[Redberry](https://redberry.international/laravel/)**
-- **[Active Logic](https://activelogic.com)**
-- **[byte5](https://byte5.de)**
-- **[OP.GG](https://op.gg)**
+1. Open two browser windows side by side (one of them incognito).
+2. Log in as **alice@example.com** in one and **ben@example.com** in the other.
+3. Open **Product Launch** in both.
+4. Drag a card between columns in either window — it moves instantly in the
+   other, the activity feed ("Show activity") logs it live in both, and the
+   header shows who's currently viewing via the green-dotted presence avatars.
+5. Add/edit/delete cards and columns, or add members from board **Settings** —
+   all of it syncs live. Log in as **devon** to see the read-only viewer role.
 
-## Contributing
+## Architecture
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+### Data model
 
-## Code of Conduct
+`users` ─┬─ owns ──> `boards` ──> `columns` ──> `cards` (position-ordered)
+         └─ `board_members` pivot (role: owner / editor / viewer)
+`card_activity` — per-board audit log powering the activity feed.
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+### Authorization
 
-## Security Vulnerabilities
+All permission checks live in `app/Policies/BoardPolicy.php` (view, update,
+delete, `manageCards`, `manageMembers`). Controllers and Form Requests call
+the policy — no hand-rolled checks. Columns and cards delegate to their
+board's policy.
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+### Drag-and-drop & ordering
 
-## License
+SortableJS moves the DOM node immediately (optimistic UI), then
+`PATCH /cards/{card}/move` persists it. `app/Services/CardMover.php` re-indexes
+every affected column to contiguous integer positions (0..n) inside a
+transaction — no float positions. The response returns the authoritative
+order, which the client reconciles against; on error it re-syncs from
+`GET /boards/{board}/state`.
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+### Realtime
+
+Events in `app/Events/` extend `BoardEvent` (`ShouldBroadcast`) and broadcast
+on the **private channel** `board.{id}`: `CardMoved`, `CardCreated`,
+`CardUpdated`, `CardDeleted`, `ColumnCreated/Updated/Deleted`,
+`ActivityLogged`. Channel authorization in `routes/channels.php` requires
+board membership; presence for "who's viewing" uses `board.{id}.presence`.
+Mutating events use `toOthers()` so the acting client isn't double-applied.
+Card/column create & update events carry server-rendered HTML (editor and
+viewer variants) so the Blade partials stay the single source of markup.
+
+The queue runs with the `sync` driver, so broadcasts fire during the request —
+no queue worker needed for the demo.
+
+### Tests
+
+```bash
+php artisan test
+```
+
+Feature tests cover the authorization matrix (owner / editor / viewer /
+non-member), board & card CRUD, and the move endpoint's re-indexing
+invariants. Tests broadcast to the `log` driver, so no Reverb server is
+needed to run them.
+
+> Note: Laravel 11 receives security fixes but `composer audit` reports
+> advisories fixed only in Laravel 12. For internet-facing production use,
+> plan an upgrade to Laravel 12.
