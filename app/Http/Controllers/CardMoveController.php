@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Events\CardMoved;
 use App\Http\Requests\MoveCardRequest;
 use App\Models\Card;
 use App\Models\Column;
@@ -19,6 +20,8 @@ class CardMoveController extends Controller
         abort_unless($target->board_id === $board->id, 422, 'Target column belongs to a different board.');
 
         $result = $mover->move($card, $target, $request->validated('position'));
+
+        broadcast(new CardMoved($board, $result['card'], $result['columns']))->toOthers();
 
         return response()->json([
             'card' => [

@@ -78,35 +78,88 @@ async function persistMove(boardId, evt) {
     }
 }
 
+function initSortableOn(list, boardId) {
+    new Sortable(list, {
+        group: 'cards',
+        draggable: '[data-card]',
+        filter: 'input, textarea, select, button, summary, form, [data-no-drag]',
+        preventOnFilter: false,
+        animation: 150,
+        ghostClass: 'opacity-50',
+        onEnd: (evt) => {
+            updateEmptyHints();
+
+            if (evt.from === evt.to && evt.oldIndex === evt.newIndex) {
+                return;
+            }
+
+            persistMove(boardId, evt);
+        },
+    });
+}
+
+function htmlToElement(html) {
+    const template = document.createElement('template');
+    template.innerHTML = html.trim();
+    return template.content.firstElementChild;
+}
+
+function pickHtml(event, canEdit) {
+    return canEdit ? event.html.editable : event.html.readonly;
+}
+
+function initEcho(boardId, canEdit) {
+    window.Echo.private(`board.${boardId}`)
+        .listen('CardMoved', (e) => {
+            applyColumnOrders(e.columns);
+        })
+        .listen('CardCreated', (e) => {
+            const list = listEl(e.card.column_id);
+            if (!list || cardEl(e.card.id)) return;
+            list.appendChild(htmlToElement(pickHtml(e, canEdit)));
+            updateEmptyHints();
+        })
+        .listen('CardUpdated', (e) => {
+            const el = cardEl(e.card.id);
+            if (el) el.replaceWith(htmlToElement(pickHtml(e, canEdit)));
+        })
+        .listen('CardDeleted', (e) => {
+            cardEl(e.card.id)?.remove();
+            updateEmptyHints();
+        })
+        .listen('ColumnCreated', (e) => {
+            if (document.querySelector(`[data-column][data-column-id="${e.column.id}"]`)) return;
+            const columnEl = htmlToElement(pickHtml(e, canEdit));
+            const container = document.querySelector('[data-columns]');
+            const addColumn = container.querySelector('[data-add-column]');
+            addColumn ? container.insertBefore(columnEl, addColumn) : container.appendChild(columnEl);
+            if (canEdit) {
+                initSortableOn(columnEl.querySelector(listSelector), boardId);
+            }
+            updateEmptyHints();
+        })
+        .listen('ColumnUpdated', (e) => {
+            const name = document.querySelector(`[data-column][data-column-id="${e.column.id}"] [data-column-name]`);
+            if (name) name.textContent = e.column.name;
+        })
+        .listen('ColumnDeleted', (e) => {
+            document.querySelector(`[data-column][data-column-id="${e.column.id}"]`)?.remove();
+        });
+}
+
 export function initBoard() {
     const root = document.querySelector('[data-board]');
     if (!root) return;
 
     const boardId = root.dataset.boardId;
+    const canEdit = root.dataset.canEdit === '1';
 
-    if (root.dataset.canEdit === '1') {
-        root.querySelectorAll(listSelector).forEach((list) => {
-            new Sortable(list, {
-                group: 'cards',
-                draggable: '[data-card]',
-                filter: 'input, textarea, select, button, summary, form, [data-no-drag]',
-                preventOnFilter: false,
-                animation: 150,
-                ghostClass: 'opacity-50',
-                onEnd: (evt) => {
-                    updateEmptyHints();
-
-                    if (evt.from === evt.to && evt.oldIndex === evt.newIndex) {
-                        return;
-                    }
-
-                    persistMove(boardId, evt);
-                },
-            });
-        });
+    if (canEdit) {
+        root.querySelectorAll(listSelector).forEach((list) => initSortableOn(list, boardId));
     }
 
     updateEmptyHints();
+    initEcho(boardId, canEdit);
 }
 
 document.addEventListener('DOMContentLoaded', initBoard);
