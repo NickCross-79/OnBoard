@@ -1,11 +1,23 @@
 # OnBoard
 
-A self-hostable, real-time collaborative Kanban board built with Laravel 11 and
-Laravel Reverb. Drag a card in one browser window and watch it move in every
-other member's window instantly — with **zero paid third-party services**.
-Everything (websockets, database, auth) runs locally. It can also be
-deployed as a live, always-reachable app for **$0/month** on free-tier hosted
-services with no server to maintain — see [Deploy for $0](#deploy-for-0) below.
+A real-time collaborative Kanban board built with Laravel 11 and Laravel
+Reverb. Drag a card in one browser window and watch it move in every other
+member's window instantly — plus live presence avatars, a streaming activity
+feed, and per-board roles.
+
+## Two ways to use OnBoard
+
+**1. Hosted — nothing to run** → **[onboard-m9ma.onrender.com](https://onboard-m9ma.onrender.com)**
+
+Sign up and start a board. Free, no credit card, no installation.
+
+**2. Self-hosted — your server, your data** → **[Self-hosting guide](docs/SELF_HOSTING.md)**
+
+Run the whole thing on your own infrastructure. The websocket server ships
+with the app ([Laravel Reverb](https://reverb.laravel.com)), so there are no
+third-party services and no API keys — nothing leaves your machines. The
+[quick start](#quick-start) below gets you running locally in a few minutes;
+the guide covers a production server with a domain, HTTPS, and systemd.
 
 ## Stack
 
@@ -18,7 +30,9 @@ services with no server to maintain — see [Deploy for $0](#deploy-for-0) below
 | Auth           | Laravel Breeze (session auth)                      |
 | Styling        | Tailwind CSS via Vite                              |
 
-## Setup
+## Quick start
+
+Works as both the local development setup and the first step of self-hosting.
 
 Requirements: PHP 8.2+ (with `pdo_sqlite` and `pcntl`), Composer, Node 18+.
 
@@ -32,7 +46,11 @@ npm install
 npm run build
 ```
 
-Then run the app — three processes, no external services:
+`.env.example` already defaults to the self-hosted stack (SQLite + Reverb),
+so there's nothing to configure to get going. Drop `--seed` if you want a
+clean instance instead of the demo data.
+
+Then run the app — no external services:
 
 ```bash
 php artisan serve          # http://localhost:8000
@@ -41,6 +59,10 @@ npm run dev                # optional: Vite HMR while developing
 ```
 
 If you built assets with `npm run build`, the third process is optional.
+
+Putting this on a real server with a domain? See the
+**[self-hosting guide](docs/SELF_HOSTING.md)** for nginx, HTTPS, and keeping
+Reverb alive under systemd.
 
 ## Demo it
 
@@ -115,12 +137,20 @@ needed to run them.
 > advisories fixed only in Laravel 12. For internet-facing production use,
 > plan an upgrade to Laravel 12.
 
-## Deploy for $0
+## Run your own hosted instance for $0
 
-The local setup above is fully self-hosted (Reverb + SQLite). For a live,
-always-reachable deployment with **no server to maintain and no card
-required anywhere**, swap in three free-tier hosted services — the app
-already supports this via config, no code changes needed:
+A third option, in between the two above: if you want your own always-online
+instance but *don't* want a server to maintain, the app can run entirely on
+free cloud tiers. This is exactly how the hosted service at
+[onboard-m9ma.onrender.com](https://onboard-m9ma.onrender.com) runs.
+
+Prefer to own the whole stack instead? Use the
+[self-hosting guide](docs/SELF_HOSTING.md) — that keeps websockets in-house
+via Reverb, whereas this path hands them to Pusher's free tier so there's no
+long-running process of yours to babysit.
+
+Swap in three free-tier services — the app already supports this via config,
+no code changes needed:
 
 | Concern    | Local dev            | Free hosted deploy            |
 | ---------- | --------------------- | ------------------------------ |

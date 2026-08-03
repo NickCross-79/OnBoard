@@ -1,0 +1,84 @@
+# OnBoard — example nginx vhost
+#
+# EDIT THESE BEFORE USE:
+#   1. server_name        -> your domain
+#   2. root               -> the absolute path to OnBoard's public/ directory
+#   3. fastcgi_pass       -> your PHP-FPM socket (check: ls /run/php/)
+#
+# Then:  nginx -t  &&  systemctl reload nginx
+# Add HTTPS with:  certbot --nginx -d your.domain
+#
+# NOTE: this is a template written against the standard Laravel + Reverb
+# deployment pattern, but it has not been syntax-checked on a live nginx
+# host. Always run `nginx -t` before reloading.
+
+server {
+    listen 80;
+    listen [::]:80;
+
+    server_name onboard.example.com;               # <-- 1. EDIT
+    root /var/www/onboard/public;                  # <-- 2. EDIT
+
+    index index.php;
+    charset utf-8;
+
+    client_max_body_size 20M;
+
+    # Security headers
+    add_header X-Frame-Options "SAMEORIGIN";
+    add_header X-Content-Type-Options "nosniff";
+
+    # --- Websockets: proxy through to Reverb -------------------------------
+    # This is what lets the browser reach Reverb over wss:// on port 443.
+    # Without it the board loads but never updates in real time.
+    location /app {
+        proxy_pass http://127.0.0.1:8080;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+
+        # Websockets are long-lived; don't let nginx time them out.
+        proxy_read_timeout 3600s;
+        proxy_send_timeout 3600s;
+    }
+
+    # Reverb's HTTP API (used by the server to publish events).
+    location /apps {
+        proxy_pass http://127.0.0.1:8080;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    # --- Laravel ----------------------------------------------------------
+    # Every non-file request goes through the front controller.
+    location / {
+        try_files $uri $uri/ /index.php?$query_string;
+    }
+
+    location ~ \.php$ {
+        fastcgi_pass unix:/run/php/php8.2-fpm.sock;    # <-- 3. EDIT
+        fastcgi_param SCRIPT_FILENAME $realpath_root$fastcgi_script_name;
+        fastcgi_param DOCUMENT_ROOT $realpath_root;
+        include fastcgi_params;
+        fastcgi_hide_header X-Powered-By;
+    }
+
+    location = /favicon.ico { access_log off; log_not_found off; }
+    location = /robots.txt  { access_log off; log_not_found off; }
+
+    # Never serve dotfiles (.env, .git, ...)
+    location ~ /\.(?!well-known).* {
+        deny all;
+    }
+
+    error_page 404 /index.php;
+
+    access_log /var/log/nginx/onboard-access.log;
+    error_log  /var/log/nginx/onboard-error.log;
+}
