@@ -3,39 +3,267 @@
     <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
-        <title>{{ config('app.name', 'OnBoard') }}</title>
+        <title>{{ config('app.name', 'OnBoard') }} — Real-time collaborative kanban boards</title>
+        <meta name="description" content="Organize work into boards, columns, and cards — and watch every teammate's screen update the moment anything changes. Free to use, nothing to install.">
         @vite(['resources/css/app.css'])
     </head>
-    <body class="font-sans antialiased">
-        <div class="flex min-h-screen flex-col items-center justify-center bg-gray-100 px-6">
-            <x-application-logo />
+    <body class="bg-white font-sans text-gray-800 antialiased">
 
-            <h1 class="mt-6 max-w-xl text-center text-3xl font-bold tracking-tight text-gray-900">
-                Real-time collaborative kanban boards
-            </h1>
-            <p class="mt-3 max-w-lg text-center text-sm text-gray-600">
-                Organize work into boards, columns, and cards. Drag cards between columns and watch
-                every teammate's screen update instantly — self-hosted, no third-party services.
-            </p>
-
-            <div class="mt-8 flex items-center gap-4">
-                @if (Route::has('login'))
-                    <a href="{{ route('login') }}"
-                       class="rounded-md bg-gray-800 px-5 py-2.5 text-sm font-semibold text-white hover:bg-gray-700">
-                        Log in
-                    </a>
-                @endif
-                @if (Route::has('register'))
+        {{-- Nav --}}
+        <header class="sticky top-0 z-20 border-b border-gray-100 bg-white/90 backdrop-blur">
+            <nav class="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
+                <a href="/"><x-application-logo /></a>
+                <div class="flex items-center gap-3">
+                    <a href="{{ route('login') }}" class="px-3 py-2 text-sm font-semibold text-gray-600 hover:text-gray-900">Log in</a>
                     <a href="{{ route('register') }}"
-                       class="text-sm font-semibold text-gray-700 hover:text-gray-900">
-                        Register &rarr;
+                       class="rounded-lg bg-sky-500 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-sky-600">
+                        Get started
                     </a>
-                @endif
-            </div>
+                </div>
+            </nav>
+        </header>
 
-            <p class="mt-10 text-xs text-gray-400">
-                Demo accounts: alice@example.com · ben@example.com · carol@example.com · devon@example.com — password: <code>password</code>
-            </p>
-        </div>
+        {{-- Hero --}}
+        <section class="relative overflow-hidden">
+            <div aria-hidden="true" class="pointer-events-none absolute -top-32 right-0 h-96 w-96 rounded-full bg-sky-100 blur-3xl"></div>
+            <div aria-hidden="true" class="pointer-events-none absolute -bottom-24 -left-24 h-80 w-80 rounded-full bg-amber-50 blur-3xl"></div>
+
+            <div class="relative mx-auto grid max-w-6xl items-center gap-12 px-4 py-16 sm:px-6 lg:grid-cols-2 lg:py-24">
+                <div>
+                    <h1 class="text-4xl font-extrabold tracking-tight text-gray-900 sm:text-5xl">
+                        Kanban boards your whole team sees
+                        <span class="text-sky-500">move</span>
+                        <span class="text-amber-500">in</span>
+                        <span class="text-emerald-500">real&nbsp;time</span>.
+                    </h1>
+                    <p class="mt-5 max-w-xl text-lg text-gray-600">
+                        OnBoard turns your team's work into boards, columns, and cards.
+                        Drag a card and it moves on every teammate's screen instantly —
+                        no refreshing, no "who has the latest version?", no waiting.
+                    </p>
+                    <div class="mt-8 flex flex-wrap items-center gap-4">
+                        <a href="{{ route('register') }}"
+                           class="rounded-lg bg-gray-900 px-6 py-3 text-sm font-semibold text-white shadow hover:bg-gray-700">
+                            Get started — it's free
+                        </a>
+                        <a href="{{ route('login') }}"
+                           class="rounded-lg border border-gray-300 bg-white px-6 py-3 text-sm font-semibold text-gray-700 hover:bg-gray-50">
+                            Log in
+                        </a>
+                    </div>
+                    <p class="mt-5 text-sm text-gray-400">
+                        Free to use &middot; No credit card &middot; Nothing to install
+                    </p>
+                </div>
+
+                {{-- Mock kanban board (pure CSS) --}}
+                <div aria-hidden="true" class="select-none">
+                    <div class="rounded-2xl border border-gray-200 bg-gray-50 p-4 shadow-xl">
+                        {{-- fake board header --}}
+                        <div class="mb-4 flex items-center justify-between px-1">
+                            <div class="h-3 w-28 rounded bg-gray-300"></div>
+                            <div class="flex -space-x-2">
+                                <span class="relative inline-flex h-7 w-7 items-center justify-center rounded-full bg-sky-500 text-[10px] font-bold text-white ring-2 ring-gray-50">AN
+                                    <span class="absolute -bottom-0.5 -right-0.5 h-2 w-2 rounded-full bg-emerald-500 ring-2 ring-gray-50 motion-safe:animate-pulse"></span>
+                                </span>
+                                <span class="relative inline-flex h-7 w-7 items-center justify-center rounded-full bg-amber-500 text-[10px] font-bold text-white ring-2 ring-gray-50">BO
+                                    <span class="absolute -bottom-0.5 -right-0.5 h-2 w-2 rounded-full bg-emerald-500 ring-2 ring-gray-50 motion-safe:animate-pulse"></span>
+                                </span>
+                                <span class="inline-flex h-7 w-7 items-center justify-center rounded-full bg-emerald-600 text-[10px] font-bold text-white ring-2 ring-gray-50">CS</span>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-3 gap-3">
+                            {{-- To Do --}}
+                            <div class="rounded-lg bg-gray-200/70 p-2">
+                                <div class="mb-2 h-1.5 w-12 rounded-full bg-sky-400"></div>
+                                <div class="space-y-2">
+                                    <div class="rounded-md bg-white p-2 shadow-sm">
+                                        <div class="h-2 w-4/5 rounded bg-gray-300"></div>
+                                        <div class="mt-1.5 h-2 w-1/2 rounded bg-gray-200"></div>
+                                    </div>
+                                    <div class="rounded-md bg-white p-2 shadow-sm">
+                                        <div class="h-2 w-3/5 rounded bg-gray-300"></div>
+                                        <div class="mt-1.5 inline-block rounded bg-amber-100 px-1.5 py-0.5 text-[8px] font-semibold text-amber-700">Due soon</div>
+                                    </div>
+                                </div>
+                            </div>
+                            {{-- Doing --}}
+                            <div class="rounded-lg bg-gray-200/70 p-2">
+                                <div class="mb-2 h-1.5 w-12 rounded-full bg-amber-400"></div>
+                                <div class="space-y-2">
+                                    {{-- the "live" card --}}
+                                    <div class="rounded-md border border-sky-200 bg-white p-2 shadow-md motion-safe:animate-card-drift">
+                                        <div class="flex items-start justify-between gap-1">
+                                            <div class="h-2 w-3/5 rounded bg-gray-300"></div>
+                                            <span class="inline-flex h-4 w-4 items-center justify-center rounded-full bg-sky-500 text-[7px] font-bold text-white">AN</span>
+                                        </div>
+                                        <div class="mt-1.5 h-2 w-4/5 rounded bg-gray-200"></div>
+                                    </div>
+                                    <div class="rounded-md bg-white p-2 shadow-sm">
+                                        <div class="h-2 w-2/3 rounded bg-gray-300"></div>
+                                    </div>
+                                </div>
+                            </div>
+                            {{-- Done --}}
+                            <div class="rounded-lg bg-gray-200/70 p-2">
+                                <div class="mb-2 h-1.5 w-12 rounded-full bg-emerald-400"></div>
+                                <div class="space-y-2">
+                                    <div class="rounded-md bg-white p-2 shadow-sm">
+                                        <div class="h-2 w-3/4 rounded bg-gray-300"></div>
+                                        <div class="mt-1.5 flex items-center gap-1">
+                                            <span class="inline-flex h-4 w-4 items-center justify-center rounded-full bg-emerald-600 text-[7px] font-bold text-white">CS</span>
+                                            <div class="h-2 w-1/3 rounded bg-gray-200"></div>
+                                        </div>
+                                    </div>
+                                    <div class="rounded-md bg-white p-2 shadow-sm">
+                                        <div class="h-2 w-1/2 rounded bg-gray-300"></div>
+                                    </div>
+                                    <div class="rounded-md bg-white p-2 shadow-sm">
+                                        <div class="h-2 w-2/3 rounded bg-gray-300"></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        {{-- fake live feed line --}}
+                        <div class="mt-4 flex items-center gap-2 rounded-lg bg-white px-3 py-2 shadow-sm">
+                            <span class="h-2 w-2 shrink-0 rounded-full bg-emerald-500 motion-safe:animate-pulse"></span>
+                            <p class="truncate text-[11px] text-gray-500">
+                                <span class="font-semibold text-gray-700">Alice</span> moved
+                                <span class="font-medium text-gray-700">"Ship the launch post"</span> to
+                                <span class="font-medium text-amber-600">Doing</span> — just now
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        {{-- Features --}}
+        <section class="border-t border-gray-100 bg-gray-50">
+            <div class="mx-auto max-w-6xl px-4 py-16 sm:px-6 lg:py-20">
+                <h2 class="text-center text-3xl font-bold tracking-tight text-gray-900">
+                    Everything a team board should do
+                </h2>
+                <p class="mx-auto mt-3 max-w-2xl text-center text-gray-600">
+                    Built for teams who want to see the same board — literally the same board — at the same time.
+                </p>
+
+                <div class="mt-12 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+                    {{-- Real-time sync --}}
+                    <div class="rounded-xl border border-gray-100 bg-white p-6 shadow-sm">
+                        <div class="inline-flex h-10 w-10 items-center justify-center rounded-lg bg-sky-100 text-sky-600">
+                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="h-5 w-5"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 13.5l10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75z" /></svg>
+                        </div>
+                        <h3 class="mt-4 font-semibold text-gray-900">Real-time sync</h3>
+                        <p class="mt-2 text-sm text-gray-600">
+                            Every card move, edit, and new column appears on your teammates' screens the moment it happens. Nobody works from a stale board.
+                        </p>
+                    </div>
+                    {{-- Drag and drop --}}
+                    <div class="rounded-xl border border-gray-100 bg-white p-6 shadow-sm">
+                        <div class="inline-flex h-10 w-10 items-center justify-center rounded-lg bg-amber-100 text-amber-600">
+                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="h-5 w-5"><path stroke-linecap="round" stroke-linejoin="round" d="M7.5 21L3 16.5m0 0L7.5 12M3 16.5h13.5m0-13.5L21 7.5m0 0L16.5 12M21 7.5H7.5" /></svg>
+                        </div>
+                        <h3 class="mt-4 font-semibold text-gray-900">Drag &amp; drop</h3>
+                        <p class="mt-2 text-sm text-gray-600">
+                            Grab a card and drop it where it belongs. Reorder within a column or move across columns — the board updates instantly as you drag.
+                        </p>
+                    </div>
+                    {{-- Presence --}}
+                    <div class="rounded-xl border border-gray-100 bg-white p-6 shadow-sm">
+                        <div class="inline-flex h-10 w-10 items-center justify-center rounded-lg bg-emerald-100 text-emerald-600">
+                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="h-5 w-5"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19.128a9.38 9.38 0 002.625.372 9.337 9.337 0 004.121-.952 4.125 4.125 0 00-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 018.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0111.964-3.07M12 6.375a3.375 3.375 0 11-6.75 0 3.375 3.375 0 016.75 0zm8.25 2.25a2.625 2.625 0 11-5.25 0 2.625 2.625 0 015.25 0z" /></svg>
+                        </div>
+                        <h3 class="mt-4 font-semibold text-gray-900">Live presence</h3>
+                        <p class="mt-2 text-sm text-gray-600">
+                            Green-dotted avatars in the board header show exactly who's looking at the board right now — and disappear the moment they leave.
+                        </p>
+                    </div>
+                    {{-- Activity feed --}}
+                    <div class="rounded-xl border border-gray-100 bg-white p-6 shadow-sm">
+                        <div class="inline-flex h-10 w-10 items-center justify-center rounded-lg bg-sky-100 text-sky-600">
+                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="h-5 w-5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6.042A8.967 8.967 0 006 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 016 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 016-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0018 18a8.967 8.967 0 00-6 2.292m0-14.25v14.25" /></svg>
+                        </div>
+                        <h3 class="mt-4 font-semibold text-gray-900">Live activity feed</h3>
+                        <p class="mt-2 text-sm text-gray-600">
+                            A running history of who did what — "Alice moved <em>Fix login bug</em> to Done" — updating live in a side panel on every board.
+                        </p>
+                    </div>
+                    {{-- Roles --}}
+                    <div class="rounded-xl border border-gray-100 bg-white p-6 shadow-sm">
+                        <div class="inline-flex h-10 w-10 items-center justify-center rounded-lg bg-amber-100 text-amber-600">
+                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="h-5 w-5"><path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z" /></svg>
+                        </div>
+                        <h3 class="mt-4 font-semibold text-gray-900">Roles &amp; permissions</h3>
+                        <p class="mt-2 text-sm text-gray-600">
+                            Invite teammates by email as editors or viewers. Owners control membership; viewers can follow along without touching anything.
+                        </p>
+                    </div>
+                    {{-- Due dates & assignees --}}
+                    <div class="rounded-xl border border-gray-100 bg-white p-6 shadow-sm">
+                        <div class="inline-flex h-10 w-10 items-center justify-center rounded-lg bg-emerald-100 text-emerald-600">
+                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="h-5 w-5"><path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5" /></svg>
+                        </div>
+                        <h3 class="mt-4 font-semibold text-gray-900">Due dates &amp; assignees</h3>
+                        <p class="mt-2 text-sm text-gray-600">
+                            Give every card an owner and a deadline. Color-coded badges flag what's overdue, what's due soon, and what can wait.
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        {{-- How it works --}}
+        <section class="mx-auto max-w-6xl px-4 py-16 sm:px-6 lg:py-20">
+            <h2 class="text-center text-3xl font-bold tracking-tight text-gray-900">Up and running in a minute</h2>
+            <div class="mt-12 grid gap-10 sm:grid-cols-3">
+                <div class="text-center">
+                    <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-sky-500 text-lg font-bold text-white">1</div>
+                    <h3 class="mt-4 font-semibold text-gray-900">Create a board</h3>
+                    <p class="mt-2 text-sm text-gray-600">Name it, add columns for your workflow — To&nbsp;Do, Doing, Done, or anything else.</p>
+                </div>
+                <div class="text-center">
+                    <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-amber-500 text-lg font-bold text-white">2</div>
+                    <h3 class="mt-4 font-semibold text-gray-900">Invite your team</h3>
+                    <p class="mt-2 text-sm text-gray-600">Add teammates by email and choose what they can do — edit the board or just follow along.</p>
+                </div>
+                <div class="text-center">
+                    <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-emerald-500 text-lg font-bold text-white">3</div>
+                    <h3 class="mt-4 font-semibold text-gray-900">Work together, live</h3>
+                    <p class="mt-2 text-sm text-gray-600">Everyone sees the same board at the same time. Drag a card and watch it move for the whole team.</p>
+                </div>
+            </div>
+        </section>
+
+        {{-- CTA + demo --}}
+        <section class="border-t border-gray-100 bg-gray-900">
+            <div class="mx-auto max-w-6xl px-4 py-16 text-center sm:px-6">
+                <h2 class="text-3xl font-bold tracking-tight text-white">See it move for yourself</h2>
+                <p class="mx-auto mt-3 max-w-xl text-gray-300">
+                    The fastest way to get it: open OnBoard in two browser windows side by side,
+                    drag a card in one, and watch it slide across the other.
+                </p>
+                <a href="{{ route('register') }}"
+                   class="mt-8 inline-block rounded-lg bg-sky-500 px-8 py-3 text-sm font-semibold text-white shadow hover:bg-sky-400">
+                    Create your free account
+                </a>
+                <p class="mt-6 text-xs text-gray-500">
+                    Just exploring? Log in with a demo account: alice@example.com &middot; ben@example.com &middot;
+                    carol@example.com &middot; devon@example.com — the password for each is <code class="rounded bg-gray-800 px-1.5 py-0.5 text-gray-300">password</code>
+                </p>
+            </div>
+        </section>
+
+        {{-- Footer --}}
+        <footer class="border-t border-gray-100 bg-white">
+            <div class="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-4 py-8 sm:flex-row sm:px-6">
+                <x-application-logo />
+                <p class="text-xs text-gray-400">
+                    Real-time collaborative kanban boards &middot; &copy; {{ date('Y') }} OnBoard
+                </p>
+            </div>
+        </footer>
     </body>
 </html>
