@@ -35,6 +35,11 @@ ENV WEBROOT=/var/www/html/public
 ENV PHP_ERRORS_STDERR=1
 ENV RUN_SCRIPTS=1
 ENV REAL_IP_HEADER=1
+# Route every non-file request through index.php. Without this the base
+# image's nginx uses `try_files $uri $uri/ =404`, so only `/` works and
+# every other Laravel route (e.g. /register) hits nginx's own 404 page
+# before ever reaching PHP.
+ENV PHP_CATCHALL=1
 
 # Laravel config
 ENV APP_ENV=production
