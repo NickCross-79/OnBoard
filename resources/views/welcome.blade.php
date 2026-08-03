@@ -237,6 +237,69 @@
             </div>
         </section>
 
+        {{-- Self-hosting --}}
+        <section class="border-t border-gray-100 bg-gray-50">
+            <div class="mx-auto grid max-w-6xl items-center gap-10 px-4 py-16 sm:px-6 lg:grid-cols-2">
+                <div>
+                    <span class="inline-flex items-center rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-700">
+                        Open source
+                    </span>
+                    <h2 class="mt-4 text-3xl font-bold tracking-tight text-gray-900">
+                        Or run it on your own servers
+                    </h2>
+                    <p class="mt-4 text-gray-600">
+                        Some teams can't put their roadmap on someone else's infrastructure — so OnBoard
+                        self-hosts completely. The websocket server ships with the app, which means no
+                        third-party services, no API keys, and nothing about your boards ever leaving
+                        your machines.
+                    </p>
+                    <ul class="mt-6 space-y-2 text-sm text-gray-600">
+                        <li class="flex items-start gap-2">
+                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="mt-0.5 h-4 w-4 shrink-0 text-emerald-500"><path fill-rule="evenodd" d="M16.704 4.153a.75.75 0 01.143 1.052l-8 10.5a.75.75 0 01-1.127.075l-4.5-4.5a.75.75 0 011.06-1.06l3.894 3.893 7.48-9.817a.75.75 0 011.05-.143z" clip-rule="evenodd" /></svg>
+                            Every feature — real-time sync, presence, activity feed — works offline of any cloud
+                        </li>
+                        <li class="flex items-start gap-2">
+                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="mt-0.5 h-4 w-4 shrink-0 text-emerald-500"><path fill-rule="evenodd" d="M16.704 4.153a.75.75 0 01.143 1.052l-8 10.5a.75.75 0 01-1.127.075l-4.5-4.5a.75.75 0 011.06-1.06l3.894 3.893 7.48-9.817a.75.75 0 011.05-.143z" clip-rule="evenodd" /></svg>
+                            Runs on a single modest server — PHP, SQLite, no Redis or message broker
+                        </li>
+                        <li class="flex items-start gap-2">
+                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="mt-0.5 h-4 w-4 shrink-0 text-emerald-500"><path fill-rule="evenodd" d="M16.704 4.153a.75.75 0 01.143 1.052l-8 10.5a.75.75 0 01-1.127.075l-4.5-4.5a.75.75 0 011.06-1.06l3.894 3.893 7.48-9.817a.75.75 0 011.05-.143z" clip-rule="evenodd" /></svg>
+                            Sample nginx and systemd configs included, plus a step-by-step guide
+                        </li>
+                    </ul>
+                    <div class="mt-8 flex flex-wrap gap-3">
+                        <a href="https://github.com/NickCross-79/OnBoard" target="_blank" rel="noopener"
+                           class="inline-flex items-center gap-2 rounded-lg bg-gray-900 px-5 py-2.5 text-sm font-semibold text-white hover:bg-gray-700">
+                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="h-4 w-4"><path d="M12 .3a12 12 0 00-3.8 23.4c.6.1.8-.3.8-.6v-2.2c-3.3.7-4-1.6-4-1.6-.6-1.4-1.4-1.8-1.4-1.8-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.8 1.3 3.5 1 0-.8.4-1.3.7-1.6-2.7-.3-5.5-1.3-5.5-5.9 0-1.3.5-2.4 1.2-3.2 0-.4-.5-1.6.2-3.2 0 0 1-.3 3.3 1.2a11.5 11.5 0 016 0C17.3 4.7 18.3 5 18.3 5c.7 1.6.2 2.8.1 3.2.8.8 1.2 1.9 1.2 3.2 0 4.6-2.8 5.6-5.5 5.9.5.4.9 1.1.9 2.3v3.3c0 .3.2.7.8.6A12 12 0 0012 .3" /></svg>
+                            View on GitHub
+                        </a>
+                        <a href="https://github.com/NickCross-79/OnBoard/blob/main/docs/SELF_HOSTING.md" target="_blank" rel="noopener"
+                           class="inline-flex items-center rounded-lg border border-gray-300 bg-white px-5 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-50">
+                            Self-hosting guide
+                        </a>
+                    </div>
+                </div>
+
+                {{-- terminal mock --}}
+                <div aria-hidden="true" class="overflow-hidden rounded-xl bg-gray-900 shadow-xl">
+                    <div class="flex items-center gap-1.5 border-b border-gray-700/50 px-4 py-3">
+                        <span class="h-2.5 w-2.5 rounded-full bg-red-400"></span>
+                        <span class="h-2.5 w-2.5 rounded-full bg-amber-400"></span>
+                        <span class="h-2.5 w-2.5 rounded-full bg-emerald-400"></span>
+                    </div>
+                    <pre class="overflow-x-auto px-4 py-4 text-[13px] leading-relaxed text-gray-300"><code><span class="text-emerald-400">$</span> git clone https://github.com/NickCross-79/OnBoard.git
+<span class="text-emerald-400">$</span> composer install <span class="text-gray-500">&amp;&amp;</span> npm install <span class="text-gray-500">&amp;&amp;</span> npm run build
+<span class="text-emerald-400">$</span> php artisan migrate
+
+<span class="text-emerald-400">$</span> php artisan serve
+<span class="text-sky-400">  INFO</span>  Server running on [http://localhost:8000]
+
+<span class="text-emerald-400">$</span> php artisan reverb:start
+<span class="text-sky-400">  INFO</span>  Starting server on 0.0.0.0:8080</code></pre>
+                </div>
+            </div>
+        </section>
+
         {{-- CTA + demo --}}
         <section class="border-t border-gray-100 bg-gray-900">
             <div class="mx-auto max-w-6xl px-4 py-16 text-center sm:px-6">

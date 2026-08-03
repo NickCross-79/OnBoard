@@ -1,0 +1,40 @@
+# OnBoard — example systemd unit for the Reverb websocket server
+#
+# EDIT THESE BEFORE USE:
+#   1. WorkingDirectory -> the absolute path to your OnBoard install
+#   2. User/Group       -> the user your web server runs as (often www-data)
+#   3. ExecStart        -> the php binary path, if not /usr/bin/php
+#
+# Install with:
+#   cp deploy/reverb.service.example /etc/systemd/system/reverb.service
+#   systemctl daemon-reload
+#   systemctl enable --now reverb
+#   systemctl status reverb          # confirm it came up
+#
+# Logs:  journalctl -u reverb -f
+#
+# NOTE: template — not validated against a live systemd host. Check
+# `systemctl status reverb` after enabling to catch any path mismatch.
+
+[Unit]
+Description=OnBoard Reverb websocket server
+After=network.target
+
+[Service]
+Type=simple
+User=www-data                                  # <-- 2. EDIT
+Group=www-data                                 # <-- 2. EDIT
+WorkingDirectory=/var/www/onboard              # <-- 1. EDIT
+ExecStart=/usr/bin/php artisan reverb:start --port=8080   # <-- 3. EDIT
+
+Restart=always
+RestartSec=5
+
+# Reverb holds many open sockets; raise the file descriptor limit.
+LimitNOFILE=10000
+
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target
