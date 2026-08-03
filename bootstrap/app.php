@@ -12,7 +12,11 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware) {
-        //
+        // Render (and most PaaS platforms) terminate TLS at their edge and
+        // forward plain HTTP internally. Without this, Laravel thinks every
+        // request is insecure and generates http:// URLs for assets/routes,
+        // which browsers then block as mixed content on the https:// page.
+        $middleware->trustProxies(at: '*');
     })
     ->withExceptions(function (Exceptions $exceptions) {
         //
