@@ -137,6 +137,12 @@ in a few seconds. Fine for a portfolio demo, not for something latency-sensitive
 
 - **Neon**: create a project, then copy the host, database name, username,
   and password from its connection details (or the full connection string).
+  **Use the "direct" (non-pooled) connection, not the pooled one** — the
+  pooled hostname has `-pooler` in it and runs PgBouncer in transaction
+  mode, which breaks Laravel's migrations (they need session state to
+  persist across statements, which a transaction-mode pooler doesn't
+  support). At this traffic level there's no benefit to pooling anyway, so
+  just use the direct host everywhere (`DB_HOST` without `-pooler`).
 - **Pusher**: create a Channels app, then copy the App ID, Key, Secret, and
   Cluster from its dashboard.
 
