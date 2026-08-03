@@ -3,7 +3,9 @@
 A self-hostable, real-time collaborative Kanban board built with Laravel 11 and
 Laravel Reverb. Drag a card in one browser window and watch it move in every
 other member's window instantly — with **zero paid third-party services**.
-Everything (websockets, database, auth) runs locally.
+Everything (websockets, database, auth) runs locally. It can also be
+deployed as a live, always-reachable app for **$0/month** on free-tier hosted
+services with no server to maintain — see [Deploy for $0](#deploy-for-0) below.
 
 ## Stack
 
@@ -112,3 +114,56 @@ needed to run them.
 > Note: Laravel 11 receives security fixes but `composer audit` reports
 > advisories fixed only in Laravel 12. For internet-facing production use,
 > plan an upgrade to Laravel 12.
+
+## Deploy for $0
+
+The local setup above is fully self-hosted (Reverb + SQLite). For a live,
+always-reachable deployment with **no server to maintain and no card
+required anywhere**, swap in three free-tier hosted services — the app
+already supports this via config, no code changes needed:
+
+| Concern    | Local dev            | Free hosted deploy            |
+| ---------- | --------------------- | ------------------------------ |
+| Hosting    | `php artisan serve`   | [Render](https://render.com) free Web Service (Docker) |
+| Database   | SQLite file           | [Neon](https://neon.tech) free Postgres (permanent, no card) |
+| Realtime   | self-hosted Reverb    | [Pusher](https://pusher.com) free Channels sandbox |
+
+This trades "always instant" for "always $0": Render's free tier spins a
+service down after 15 minutes with no visitors and takes about a minute to
+wake back up on the next request; Neon's compute pauses similarly and wakes
+in a few seconds. Fine for a portfolio demo, not for something latency-sensitive.
+
+### 1. Create the two external services (5 minutes)
+
+- **Neon**: create a project, then copy the host, database name, username,
+  and password from its connection details (or the full connection string).
+- **Pusher**: create a Channels app, then copy the App ID, Key, Secret, and
+  Cluster from its dashboard.
+
+### 2. Deploy to Render
+
+1. Push this repo to your own GitHub account.
+2. In Render, "New +" → "Blueprint", point it at your fork — it will read
+   `render.yaml` and create the web service from the included `Dockerfile`.
+3. Render will prompt for the env vars marked `sync: false` in `render.yaml`.
+   Fill them in from step 1, plus:
+   - `APP_KEY` — generate locally with `php artisan key:generate --show`
+   - `APP_URL` — your Render URL (or custom domain), e.g. `https://onboard.onrender.com`
+4. Deploy. On each deploy, `scripts/00-laravel-deploy.sh` runs automatically
+   (via the base image's `RUN_SCRIPTS=1`) to install dependencies, cache
+   config/routes/views, and run `php artisan migrate --force`.
+
+That's it — no `reverb:start` process, no queue worker, no server to patch.
+`resources/js/echo.js` picks Pusher over Reverb automatically based on the
+`VITE_BROADCASTER` env var, and `config/database.php`'s `pgsql` connection
+picks up `DB_SSLMODE=require` for Neon — everything else in the app
+(events, channels, policies, activity feed) is unchanged from local dev.
+
+> Verified end-to-end: migrations, the demo seeder, and the full test suite
+> all pass against a real Postgres database, including the
+> `CardMover` re-indexing query (which needed one portability fix — SQLite
+> is loose about the types in a `CASE` expression, Postgres is not). The
+> Docker image itself (`Dockerfile` + `render.yaml`) is built from Render's
+> own documented Laravel deployment pattern but hasn't been test-deployed
+> to a live Render account — sandbox constraints here don't allow running
+> the Docker daemon. Sanity-check the first deploy before relying on it.

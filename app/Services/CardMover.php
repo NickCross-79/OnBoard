@@ -61,7 +61,7 @@ class CardMover
         $cases = [];
         $bindings = [];
         foreach ($orderedIds as $index => $id) {
-            $cases[] = 'WHEN ? THEN ?';
+            $cases[] = 'WHEN ? THEN CAST(? AS INTEGER)';
             $bindings[] = $id;
             $bindings[] = $index;
         }

@@ -1,0 +1,56 @@
+# Render Blueprint for OnBoard's free-tier deploy.
+# Database (Neon) and realtime broadcasting (Pusher) are external free
+# services — see README.md "Deploy for $0" for account setup.
+#
+# Import this file from https://dashboard.render.com/blueprints, then fill
+# in the "sync: false" values in the dashboard (they aren't committed here).
+services:
+  - type: web
+    name: onboard
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: free
+    healthCheckPath: /
+    envVars:
+      # Generate locally with: php artisan key:generate --show
+      - key: APP_KEY
+        sync: false
+      # Your Render URL (or custom domain), e.g. https://onboard.onrender.com
+      - key: APP_URL
+        sync: false
+
+      # --- Neon (free Postgres) ---
+      - key: DB_CONNECTION
+        value: pgsql
+      - key: DB_HOST
+        sync: false
+      - key: DB_PORT
+        value: "5432"
+      - key: DB_DATABASE
+        sync: false
+      - key: DB_USERNAME
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: DB_SSLMODE
+        value: require
+
+      # --- Pusher (free Channels sandbox) ---
+      # These are also read as Docker build ARGs by the Dockerfile's asset
+      # stage, since Vite bakes VITE_* values in at build time.
+      - key: BROADCAST_CONNECTION
+        value: pusher
+      - key: PUSHER_APP_ID
+        sync: false
+      - key: PUSHER_APP_KEY
+        sync: false
+      - key: PUSHER_APP_SECRET
+        sync: false
+      - key: PUSHER_APP_CLUSTER
+        sync: false
+      - key: VITE_BROADCASTER
+        value: pusher
+      - key: VITE_PUSHER_APP_KEY
+        sync: false
+      - key: VITE_PUSHER_APP_CLUSTER
+        sync: false
