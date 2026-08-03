@@ -16,8 +16,8 @@ class BoardController extends Controller
         $this->authorize('viewAny', Board::class);
 
         $boards = $request->user()->boards()
-            ->with('owner')
-            ->withCount('columns')
+            ->with('owner', 'members')
+            ->withCount(['columns', 'cards'])
             ->orderBy('name')
             ->get();
 
