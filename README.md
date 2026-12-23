@@ -11,6 +11,7 @@ database. There's no build step.
 | `public/index.html`, `style.css`, `main.js` | Public site |
 | `public/dashboard.html`, `dashboard/` | Dashboard (also serves `/login`, `/signup` and `/reset-password`) |
 | `api/app/[resource].js` | The API. Every route is listed at the top of the file |
+| `public/theme.js` | Light and dark mode, shared by both |
 | `lib/` | Accounts, boards, database and email |
 | `scripts/dev-server.js` | Local server |
 

@@ -4,12 +4,19 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>OnBoard: shared kanban boards that stay in sync</title>
+  <script src="/theme.js"></script>
   <meta name="description" content="OnBoard is a free kanban board for teams. Move a card and it moves on everyone's screen, with roles, due dates and a running history of every change." />
-  <meta name="theme-color" content="#e6f4fe" />
+  <link rel="canonical" href="https://onboard.seventhlayer.ca/" />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="OnBoard" />
   <meta property="og:title" content="OnBoard: shared kanban boards that stay in sync" />
   <meta property="og:description" content="A free kanban board for teams. Move a card and it moves on everyone's screen." />
+  <meta property="og:url" content="https://onboard.seventhlayer.ca/" />
+  <meta property="og:image" content="https://onboard.seventhlayer.ca/assets/og-image.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="Two OnBoard screens side by side showing the same board" />
+  <meta name="twitter:card" content="summary_large_image" />
   <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -22,6 +29,9 @@
   <header class="nav" id="nav">
     <div class="wrap nav-inner">
       <a href="/" class="brand"><img src="/assets/favicon.svg" alt="" width="32" height="32" />OnBoard</a>
+      <button type="button" class="theme-btn" data-theme-toggle aria-label="Switch theme">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="moon" d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7z"/><g class="sun"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></g></svg>
+      </button>
       <button type="button" class="menu-btn" id="menu-btn" aria-expanded="false" aria-controls="menu">Menu</button>
       <div class="menu" id="menu">
         <nav aria-label="Main">
@@ -72,36 +82,39 @@
       </div>
     </section>
 
-    <section class="section wrap" id="features">
-      <h2>What's on the board</h2>
-      <div class="features">
-        <article class="feature feature-wide">
-          <div>
-            <h3>See who moved what</h3>
-            <p>Every card that's added, moved, edited or deleted goes into the board's history, with a name and a time next to it.</p>
-          </div>
-          <ul class="log" aria-label="Example history">
-            <li><span class="avatar" style="background:#b45309" aria-hidden="true">BO</span><span><strong>Ben</strong> moved “Fix signup bug” from Doing to Done</span><time>just now</time></li>
-            <li><span class="avatar" style="background:#7c3aed" aria-hidden="true">AN</span><span><strong>Alice</strong> added “Press kit” to To do</span><time>12 min ago</time></li>
-            <li><span class="avatar" style="background:#047857" aria-hidden="true">CS</span><span><strong>Carol</strong> updated “Launch post”</span><time>1 hour ago</time></li>
-          </ul>
-        </article>
-        <article class="feature">
-          <h3>Know who's here</h3>
-          <p>Faces at the top of the board show which teammates have it open right now.</p>
-          <div class="faces" aria-hidden="true"><span class="avatar">AN</span><span class="avatar">BO</span><span class="avatar">CS</span></div>
-        </article>
-        <article class="feature">
-          <h3>Dates that stand out</h3>
-          <p>Give a card an owner and a due date. It turns amber when the date is close and red once it's past.</p>
-          <div class="dates" aria-hidden="true"><span>Due Mar 14</span><span class="soon">Due tomorrow</span><span class="late">Due yesterday</span></div>
-        </article>
-        <article class="feature">
-          <h3>Your tasks in one list</h3>
-          <p>My tasks gathers every card assigned to you, from all your boards, with the soonest first.</p>
-          <div class="tasks" aria-hidden="true"><span>Pricing page copy<em>Product launch</em></span><span>Navigation check<em>Website</em></span></div>
-        </article>
-      </div>
+    <!-- The hero's three bars carry on down the page as columns -->
+    <section class="lanes" id="features" aria-label="Features">
+      <article class="lane">
+        <h2>Know who's here</h2>
+        <p>Faces at the top of the board show which teammates have it open right now.</p>
+        <div class="slip faces" aria-hidden="true"><span class="avatar">AN</span><span class="avatar">BO</span><span class="avatar">CS</span></div>
+      </article>
+      <article class="lane">
+        <h2>See what's due</h2>
+        <p>Give a card an owner and a date. It turns amber when the date is close and red once it's past.</p>
+        <div class="slips" aria-hidden="true">
+          <div class="slip">Pricing copy <span class="due soon">Due tomorrow</span></div>
+          <div class="slip">Press kit <span class="due late">Due yesterday</span></div>
+        </div>
+      </article>
+      <article class="lane">
+        <h2>Find your own work</h2>
+        <p>My tasks gathers every card assigned to you, from all your boards, soonest first.</p>
+        <div class="slips" aria-hidden="true">
+          <div class="slip">Pricing copy <em>Product launch</em></div>
+          <div class="slip">Navigation check <em>Website</em></div>
+        </div>
+      </article>
+    </section>
+
+    <section class="section wrap" id="history">
+      <h2>Every change has a name on it</h2>
+      <p class="lead">Cards that are added, moved, edited or deleted all go into the board's history.</p>
+      <ul class="log" aria-label="Example history">
+        <li><span class="avatar" style="background:#b45309" aria-hidden="true">BO</span><span><strong>Ben</strong> moved “Fix signup bug” from Doing to Done</span><time>just now</time></li>
+        <li><span class="avatar" style="background:#7c3aed" aria-hidden="true">AN</span><span><strong>Alice</strong> added “Press kit” to To do</span><time>12 min ago</time></li>
+        <li><span class="avatar" style="background:#047857" aria-hidden="true">CS</span><span><strong>Carol</strong> updated “Launch post”</span><time>1 hour ago</time></li>
+      </ul>
     </section>
 
     <section class="section wrap split" id="roles">
