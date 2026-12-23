@@ -1,0 +1,35 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "outputDirectory": "public",
+  "cleanUrls": true,
+  "trailingSlash": false,
+  "redirects": [
+    { "source": "/register", "destination": "/signup", "permanent": true },
+    { "source": "/boards", "destination": "/dashboard", "permanent": true },
+    { "source": "/boards/:path*", "destination": "/dashboard", "permanent": true },
+    { "source": "/profile", "destination": "/dashboard", "permanent": true }
+  ],
+  "rewrites": [
+    { "source": "/login", "destination": "/dashboard" },
+    { "source": "/signup", "destination": "/dashboard" },
+    { "source": "/reset-password", "destination": "/dashboard" }
+  ],
+  "headers": [
+    {
+      "source": "/(dashboard|login|signup|reset-password)",
+      "headers": [
+        { "key": "X-Robots-Tag", "value": "noindex, nofollow" },
+        { "key": "Cache-Control", "value": "no-store" },
+        { "key": "Referrer-Policy", "value": "same-origin" }
+      ]
+    },
+    {
+      "source": "/(.*)",
+      "headers": [
+        { "key": "X-Frame-Options", "value": "DENY" },
+        { "key": "X-Content-Type-Options", "value": "nosniff" }
+      ]
+    }
+  ]
+}
