@@ -90,9 +90,9 @@ document.addEventListener('keydown', (e) => {
   const story = [
     ['6 weeks ago', 'Alice made this board', [['Site design', 'Buy domain', 'Signup page'], [], []], []],
     ['4 weeks ago', 'The team finished 2 cards in a week', [['Press kit', 'Release notes'], ['Site design'], ['Buy domain', 'Signup page']], ['Buy domain', 'Signup page']],
-    ['2 weeks ago', 'Priya, the client, approved “Site design”', [['Press kit', 'Release notes'], ['Landing page'], ['Site design', 'Buy domain', 'Signup page']], ['Site design']],
-    ['Monday', 'Ben moved “Press kit” to Friday, waiting on photos', [['Press kit', 'Release notes', 'Launch post'], ['Landing page'], ['Site design', 'Buy domain', 'Signup page']], ['Press kit']],
-    ['Today', 'Devon joined, with “Release notes” to start on', [['Release notes', 'Press kit', 'Launch post'], ['Landing page'], ['Site design', 'Buy domain', 'Signup page']], ['Release notes']],
+    ['2 weeks ago', 'Priya, the client, approved “Site design”', [['Press kit', 'Release notes', 'Help page'], ['Landing page', 'Pricing copy'], ['Site design', 'Buy domain', 'Signup page']], ['Site design']],
+    ['Monday', 'Ben moved “Press kit” to Friday, waiting on photos', [['Press kit', 'Release notes', 'Launch post', 'Help page'], ['Landing page', 'Pricing copy'], ['Site design', 'Buy domain', 'Signup page']], ['Press kit']],
+    ['Today', 'Devon joined, with “Release notes” to start on', [['Release notes', 'Press kit', 'Launch post', 'Help page'], ['Landing page', 'Pricing copy'], ['Site design', 'Buy domain', 'Signup page']], ['Release notes']],
   ];
   const demo = document.getElementById('demo');
   const list = document.getElementById('demo-story');

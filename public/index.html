@@ -111,7 +111,8 @@
         <h2>Write it down once.</h2>
         <p>Leave a note and a list of first things to do. Every new person gets their own copy, and you hear when they've finished it.</p>
         <div class="slips" aria-hidden="true">
-          <div class="slip">Devon finished the starter list <em>just now</em></div>
+          <div class="slip">Devon's starter list <em>2 of 3 done</em></div>
+          <div class="slip">Carol's starter list <em>Finished</em></div>
         </div>
       </article>
     </section>
@@ -172,49 +173,37 @@
         <h2>Play it back.</h2>
         <p>Every change has a name on it. After a few days away, replay what you missed instead of asking someone to explain it.</p>
         <div class="slips" aria-hidden="true">
-          <div class="slip">14 changes <em>since Monday</em></div>
+          <div class="slip">Buy domain <em>Ben, Monday</em></div>
+          <div class="slip">Press kit <em>Carol, Tuesday</em></div>
         </div>
       </article>
     </section>
 
-    <section class="split" id="planning">
-      <div class="cell">
-        <h2>Plan it, then see how it's going.</h2>
-        <p>Look at the same cards as a board, list, calendar or timeline. Once your team has finished a few, OnBoard forecasts when the rest will be done.</p>
+    <section id="planning" aria-labelledby="planning-title">
+      <div class="cell shot-cell">
+        <div class="stage-head">
+          <h2 id="planning-title">Plan it, then see how it's going.</h2>
+          <p>See the same cards as a board, list, calendar or timeline. Once your team has finished a few, OnBoard forecasts when the rest will be done.</p>
+        </div>
+        <div class="window shot">
+          <img class="on-light" src="/assets/timeline-light.webp" alt="The Product Launch board as a timeline, with each card's dates, who has it, what it's blocked by and the launch day" width="2006" height="862" loading="lazy" decoding="async" />
+          <img class="on-dark" src="/assets/timeline-dark.webp" alt="The Product Launch board as a timeline, with each card's dates, who has it, what it's blocked by and the launch day" width="2006" height="862" loading="lazy" decoding="async" />
+        </div>
       </div>
-      <div class="cell faq">
-        <details><summary>Planning</summary><p>Start dates, milestones, cards that block other cards, repeating cards, templates and saved views.</p></details>
-        <details><summary>Day to day</summary><p>Comments, checklists, labels, files, time tracking, automations, and email when something needs you.</p></details>
-        <details><summary>Working with clients</summary><p>Send a link to ask one question, get an approval or collect files. The card counts the days you've waited for a reply.</p></details>
-        <details><summary>Getting work in and out</summary><p>Import from Trello, take requests through a form, export to a spreadsheet and see due dates in your calendar app.</p></details>
-      </div>
-    </section>
-
-    <section class="split" id="roles">
-      <div class="cell">
-        <h2>Decide who can change things.</h2>
-        <p>Roles are set board by board. Someone can run one project and just follow along on another. People who aren't on a board can't see it at all.</p>
-      </div>
-      <div class="cell table-scroll" tabindex="0" role="region" aria-label="What each role can do">
-        <table>
-          <thead><tr><th scope="col">Can they…</th><th scope="col">Viewer</th><th scope="col">Editor</th><th scope="col">Owner</th></tr></thead>
-          <tbody>
-            <tr><th scope="row">See the board and its history</th><td>Yes</td><td>Yes</td><td>Yes</td></tr>
-            <tr><th scope="row">Add, edit and move cards</th><td class="no">No</td><td>Yes</td><td>Yes</td></tr>
-            <tr><th scope="row">Change columns</th><td class="no">No</td><td>Yes</td><td>Yes</td></tr>
-            <tr><th scope="row">Add and remove people</th><td class="no">No</td><td class="no">No</td><td>Yes</td></tr>
-            <tr><th scope="row">Delete the board</th><td class="no">No</td><td class="no">No</td><td>Yes</td></tr>
-          </tbody>
-        </table>
+      <div class="cell extras">
+        <div><h3>Planning</h3><p>Start dates, milestones, blocked cards, repeating cards and templates.</p></div>
+        <div><h3>Day to day</h3><p>Comments, checklists, labels, files, time tracking and automations.</p></div>
+        <div><h3>With clients</h3><p>Ask a question, get an approval or collect files with one link.</p></div>
+        <div><h3>In and out</h3><p>Trello import, request forms, spreadsheet export and calendar sync.</p></div>
       </div>
     </section>
 
-    <section id="start">
-      <h2 class="cell row-title">Getting started</h2>
-      <ol class="steps thirds">
-        <li class="cell"><h3>Make a board</h3><p>Start from a template, bring one in from Trello, or begin with To do, Doing and Done.</p></li>
-        <li class="cell"><h3>Say what new people need</h3><p>Write a short note and a few first things to do. You can skip this, and the rest of their page still fills itself in.</p></li>
-        <li class="cell"><h3>Add someone</h3><p>Once they've signed up, add them by email. The first time they open the board, OnBoard offers to catch them up.</p></li>
+    <section class="split" id="start">
+      <div class="cell"><h2>Getting started</h2></div>
+      <ol class="cell steps">
+        <li><h3>Make a board</h3><p>Start from a template, bring one in from Trello, or begin with To do, Doing and Done.</p></li>
+        <li><h3>Say what new people need</h3><p>Write a short note and a few first things to do. You can skip this, and the rest of their page still fills itself in.</p></li>
+        <li><h3>Add someone</h3><p>Once they've signed up, add them by email. The first time they open the board, OnBoard offers to catch them up.</p></li>
       </ol>
     </section>
 
@@ -224,6 +213,7 @@
         <details><summary>What does it cost?</summary><p>Nothing. OnBoard is free to use, and you don't need a credit card.</p></details>
         <details><summary>Can people join a project that's already under way?</summary><p>Yes, that's what OnBoard is built for. The story and playback cover what happened on the board, so the sooner a project moves to OnBoard, the more there is to show.</p></details>
         <details><summary>Does everyone need an account?</summary><p>Teammates do. Clients don't: they answer questions, send files and approve work through a link.</p></details>
+        <details><summary>Can I choose who changes things?</summary><p>Yes, board by board. Viewers can look but not change anything, editors can work on cards and columns, and owners also manage people and can delete the board. Anyone who isn't on a board can't see it.</p></details>
         <details><summary>How quickly do changes show up?</summary><p>Usually within a couple of seconds when people are working on a board together. If a board has been quiet for a while, it can take up to about eight.</p></details>
         <details><summary>Do I have to install anything?</summary><p>No. It runs in the browser on your computer, tablet or phone.</p></details>
         <details><summary>Can I leave or delete my account?</summary><p>Yes. You can leave any board that was shared with you, and delete your account and the boards you own from Settings.</p></details>
