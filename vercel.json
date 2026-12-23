@@ -18,7 +18,7 @@
   ],
   "headers": [
     {
-      "source": "/(dashboard|login|signup|reset-password|request|form)",
+      "source": "/(dashboard|login|signup|reset-password|request|form|welcome)",
       "headers": [
         { "key": "X-Robots-Tag", "value": "noindex, nofollow" },
         { "key": "Cache-Control", "value": "no-store" },

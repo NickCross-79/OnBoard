@@ -59,6 +59,18 @@ h3 { font-size: 1.05rem; font-weight: 600; letter-spacing: -.02em; }
 .cell { position: relative; padding: 48px; }
 .thirds { display: grid; grid-template-columns: repeat(3, 1fr); }
 .split { display: grid; grid-template-columns: 1fr 2fr; }
+.split.even { grid-template-columns: 1fr 1fr; }
+.split.even > .cell { display: flex; flex-direction: column; justify-content: center; }
+.welcome { padding: 26px; border: 1px solid var(--edge); border-radius: 10px; background: var(--surface); letter-spacing: -.01em; }
+.welcome strong { font-size: 1.25rem; font-weight: 600; letter-spacing: -.03em; }
+.welcome-bar { height: 6px; margin: 16px 0 10px; border-radius: 6px; background: var(--edge); overflow: hidden; }
+.welcome-bar span { display: block; width: 50%; height: 100%; background: var(--text); }
+.welcome ul { list-style: none; }
+.welcome li { display: flex; align-items: center; gap: 12px; padding: 13px 0; font-weight: 500; }
+.welcome li + li { border-top: 1px solid var(--line); }
+.welcome li::before { content: ''; flex: none; width: 16px; height: 16px; border: 1.5px solid var(--mute); border-radius: 50%; }
+.welcome .done { color: var(--mute); }
+.welcome .done::before { border-color: var(--text); background: var(--text); }
 .thirds > * + *, .split > * + * { border-left: 1px solid var(--line); }
 /* Ticks where the main lines cross */
 .stage::before, .stage::after { content: ''; position: absolute; z-index: 1; width: 21px; height: 21px; background: linear-gradient(var(--tick), var(--tick)) center / 1px 100% no-repeat, linear-gradient(var(--tick), var(--tick)) center / 100% 1px no-repeat; }
@@ -184,7 +196,7 @@ td.no { font-weight: 400; color: var(--mute); }
   .menu nav { flex-direction: column; gap: 0; }
   .menu nav a { padding: 14px 0; border-bottom: 1px solid var(--line); font-size: 1rem; }
   .wrap, .cell, .thirds.thirds > * { padding-inline: 24px; }
-  .thirds, .split { grid-template-columns: 1fr; }
+  .thirds, .split, .split.even { grid-template-columns: 1fr; }
   .thirds > * + *, .split > * + * { border-left: 0; border-top: 1px solid var(--line); }
   .split > .cell:last-child { padding-top: 32px; }
   .thirds > article { min-height: 0; }

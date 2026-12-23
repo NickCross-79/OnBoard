@@ -23,6 +23,12 @@
    suggestion POST { cardId, accept }
    files      GET ?id= | POST ?card= (the file, named in x-file-name) | DELETE ?id=
    requests   POST { cardId, kind, message, clientName, clientEmail, shareFiles } | PATCH ?id= (remind) | DELETE ?id=
+   onboarding GET ?board= | POST { boardId or boardName, clientName, clientEmail, remindDays, intro, steps, work, saveAs }
+              | PATCH ?id= { clientEmail, remindDays } or { finish } | DELETE ?id= (close it)
+   onboarding-send   POST { id, email }      (email it, or note that the link was copied)
+   onboarding-step   POST { id, kind, title, message } | PATCH { id, requestId } (ask again after changes)
+   onboarding-templates  GET | DELETE ?id=
+   start      DELETE                    (hide the getting-started list)
    milestones POST { boardId, name, date } | PATCH ?id= { name, date } | DELETE ?id=
    blocks     POST { cardId, blockerId, on }
    views      POST { boardId, name, filters } | DELETE ?id=      (each person's own)
@@ -54,6 +60,12 @@
    request-upload  POST (the file, with x-request-token and x-file-name)
    request-answer  POST { token, decision, answer }
 
+   welcome-view    POST { token }
+   welcome-file    POST { token, id }
+   welcome-upload  POST (the file, with x-request-token, x-step and x-file-name)
+   welcome-answer  POST { token, step, decision, answer }
+   welcome-quiet   POST { token }        (stop the reminders)
+
    form-view       POST { token }
    form-send       POST { token, name, email, title, details }
 
@@ -74,7 +86,8 @@ import * as plan from '../../lib/plan.js';
 import * as rules from '../../lib/rules.js';
 import * as insight from '../../lib/insight.js';
 import * as connect from '../../lib/connect.js';
-import { getPrefs, savePrefs } from '../../lib/prefs.js';
+import * as welcome from '../../lib/welcome.js';
+import { getPrefs, savePrefs, getStart, hideStart } from '../../lib/prefs.js';
 import { runDaily } from '../../lib/alerts.js';
 import { emailConfigured } from '../../lib/email.js';
 import { handle, json, readJson, HttpError } from '../../lib/http.js';
@@ -102,10 +115,15 @@ const open = {
   'POST request-file': async request => requests.clientFile(request, await readJson(request)),
   'POST request-upload': async request => json({ file: await requests.clientUpload(request, await files.readFile(request)) }, 201),
   'POST request-answer': async (request) => { await requests.answerRequest(request, await readJson(request)); return ok(); },
+  'POST welcome-view': async request => json(await welcome.viewWelcome(request, await readJson(request))),
+  'POST welcome-file': async request => welcome.welcomeFile(request, await readJson(request)),
+  'POST welcome-upload': async request => json({ file: await welcome.welcomeUpload(request, await files.readFile(request)) }, 201),
+  'POST welcome-answer': async request => json(await welcome.answerWelcome(request, await readJson(request))),
+  'POST welcome-quiet': async (request) => { await welcome.quietWelcome(request, await readJson(request)); return ok(); },
   'POST form-view': async request => json(await connect.viewForm(await readJson(request))),
   'POST form-send': async (request) => { await connect.sendForm(request, await readJson(request)); return ok(); },
   'GET calendar': async (request, query) => connect.calendarFeed(query.get('key')),
-  'GET daily': async () => json(await runDaily()),
+  'GET daily': async () => json(await runDaily(new Date(), welcome.remindClients)),
   'POST reset': async request => signedIn(request, await resetPassword(request, await readJson(request))),
 };
 
@@ -118,7 +136,11 @@ const secured = {
   },
   'POST password': async (user, request) => signedIn(request, await changePassword(user, await readJson(request))),
 
-  'GET boards': async user => json({ boards: await boards.listBoards(user) }),
+  'GET boards': async (user) => {
+    const [list, start] = await Promise.all([boards.listBoards(user), getStart(user)]);
+    return json({ boards: list, start });
+  },
+  'DELETE start': async (user) => { await hideStart(user); return ok(); },
   'POST boards': async (user, request) => json({ board: await boards.createBoard(user, await readJson(request)) }, 201),
   'PATCH boards': async (user, request, query) => { await boards.updateBoard(user, toId(query.get('id')), await readJson(request)); return ok(); },
   'DELETE boards': async (user, request, query) => { await boards.deleteBoard(user, toId(query.get('id'))); return ok(); },
@@ -153,6 +175,15 @@ const secured = {
   'POST requests': async (user, request) => json(await requests.askClient(user, await readJson(request), boards.liveCard), 201),
   'PATCH requests': async (user, request, query) => { await requests.remindClient(user, toId(query.get('id'))); return ok(); },
   'DELETE requests': async (user, request, query) => { await requests.cancelRequest(user, toId(query.get('id'))); return ok(); },
+  'GET onboarding': async (user, request, query) => json({ onboarding: await welcome.getWelcome(user, toId(query.get('board'))) }),
+  'POST onboarding': async (user, request) => json({ onboarding: await welcome.createWelcome(user, await readJson(request)) }, 201),
+  'PATCH onboarding': async (user, request, query) => { await welcome.updateWelcome(user, toId(query.get('id')), await readJson(request)); return ok(); },
+  'DELETE onboarding': async (user, request, query) => { await welcome.closeWelcome(user, toId(query.get('id'))); return ok(); },
+  'POST onboarding-send': async (user, request) => json(await welcome.sendWelcome(user, await readJson(request))),
+  'POST onboarding-step': async (user, request) => { await welcome.addStep(user, await readJson(request)); return ok(); },
+  'PATCH onboarding-step': async (user, request) => { await welcome.askAgain(user, await readJson(request)); return ok(); },
+  'GET onboarding-templates': async user => json({ templates: await welcome.listTemplates(user) }),
+  'DELETE onboarding-templates': async (user, request, query) => { await welcome.deleteTemplate(user, toId(query.get('id'))); return ok(); },
   'POST labels': async (user, request) => json({ label: await cards.createLabel(user, await readJson(request)) }, 201),
   'PATCH labels': async (user, request, query) => { await cards.updateLabel(user, toId(query.get('id')), await readJson(request)); return ok(); },
   'DELETE labels': async (user, request, query) => { await cards.deleteLabel(user, toId(query.get('id'))); return ok(); },

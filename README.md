@@ -10,10 +10,10 @@ database. There's no build step.
 | --- | --- |
 | `public/index.html`, `style.css`, `main.js` | Public site |
 | `public/dashboard.html`, `dashboard/` | Dashboard (also serves `/login`, `/signup` and `/reset-password`) |
-| `public/request.html`, `form.html`, `guest.js` | Pages for people without an account: a client's reply, and a board's intake form |
+| `public/request.html`, `welcome.html`, `form.html`, `guest.js` | Pages for people without an account: a client's reply, a new client's onboarding, and a board's intake form |
 | `api/app/[resource].js` | The API. Every route is listed at the top of the file |
 | `public/theme.js` | Light and dark mode, shared by both |
-| `lib/` | Accounts (`auth`), boards and cards (`boards`, `cards`), inbox and search (`inbox`), accepting cards and moving dates (`promises`), client requests (`requests`), files, milestones and blockers (`plan`), automations (`rules`), Rewind and forecasts (`insight`), time, import, export, forms and calendars (`connect`), emails (`alerts`), and what every change goes through (`core`) |
+| `lib/` | Accounts (`auth`), boards and cards (`boards`, `cards`), inbox and search (`inbox`), accepting cards and moving dates (`promises`), client requests (`requests`), client onboarding (`welcome`), files, milestones and blockers (`plan`), automations (`rules`), Rewind and forecasts (`insight`), time, import, export, forms and calendars (`connect`), emails (`alerts`), and what every change goes through (`core`) |
 | `scripts/dev-server.js` | Local server |
 
 ## Run it locally
@@ -27,6 +27,7 @@ npm test
 ```
 
 Log in as `alice@example.com` or `ben@example.com` with the password `password`.
+Devon (`devon@example.com`) has a client in the middle of onboarding.
 Demo accounts exist only in the temporary local database.
 
 ## Deploy on Vercel
@@ -70,6 +71,11 @@ through `edit()` is recorded without extra code. Comments aren't part of it.
 Client requests, intake forms and calendars work without an account. Their
 addresses contain a signed key, so anyone with the address can use it. A
 request takes one reply. Closing it stops its address working.
+
+An onboarding is one address for a list of steps. Each step is a card with a
+client request on it. When the last step is done, the board's other cards get
+their due dates, counted from the start date. Reminder emails go out with the
+daily job, at most five per client, and only while something is left to do.
 
 Files are kept in the database: 4 MB each, and 100 MB across the boards one
 person owns.

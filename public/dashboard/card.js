@@ -173,16 +173,17 @@
   /* ─── Clients ─────────────────────────────────────────── */
   const askDlg = $('#ask-dialog');
   const askForm = $('#ask-form');
-  const KIND = { question: 'an answer', approval: 'approval', files: 'files' };
+  const KIND = { question: 'an answer', approval: 'approval', files: 'files', date: 'a start date' };
   const DECISION = { approved: '<span class="badge green">Approved</span>', changes: '<span class="badge amber">Wants changes</span>' };
 
   function renderRequests(requests) {
     $('#request-list').innerHTML = requests.map((r) => {
       const state = r.cancelled ? '<span class="badge">Closed</span>' : r.answeredAt ? DECISION[r.decision] || '<span class="badge green">Replied</span>'
-        : `<span class="badge amber">${window.OB.waitingText(r.at)}</span>`;
+        : r.unsent ? '<span class="badge">Not sent yet</span>' : `<span class="badge amber">${window.OB.waitingText(r.at)}</span>`;
       return `<li data-request="${r.id}"><p>${state} <strong>${esc(r.clientName)}</strong> <span class="muted small">asked for ${KIND[r.kind]} ${esc(ago(r.at))}</span></p>
-        <p class="detail-text">${esc(r.message)}</p>
-        ${r.answer ? `<blockquote class="detail-text">${esc(r.answer)}<br /><span class="muted small">${esc(r.clientName)}, ${esc(ago(r.answeredAt))}</span></blockquote>` : ''}
+        ${r.message ? `<p class="detail-text">${esc(r.message)}</p>` : ''}
+        ${r.onboarding ? '<p class="muted small">Part of their onboarding.</p>' : ''}
+        ${r.answer ? `<blockquote class="detail-text">${esc(r.kind === 'date' ? fmtDay(r.answer) : r.answer)}<br /><span class="muted small">${esc(r.clientName)}, ${esc(ago(r.answeredAt))}</span></blockquote>` : ''}
         ${r.link ? `<p class="comment-tools"><button type="button" class="link-plain" data-copy="${esc(r.link)}">Copy link</button>
           ${r.clientEmail ? '<button type="button" class="link-plain" data-remind>Email a reminder</button>' : ''}
           <button type="button" class="link-plain" data-cancel>Stop waiting</button></p>` : ''}</li>`;

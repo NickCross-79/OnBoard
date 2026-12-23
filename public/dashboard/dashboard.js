@@ -303,7 +303,7 @@
   segmented($('#board-filter'), boardFilter, (v) => { boardFilter = v; renderBoards(); });
 
   function loadBoards() {
-    return load($('#board-list'), 'boards', (data) => { boards = data.boards; renderBoards(); });
+    return load($('#board-list'), 'boards', (data) => { boards = data.boards; renderBoards(); tell('boards', data.boards, data.start); });
   }
 
   function renderBoards() {
@@ -326,7 +326,7 @@
   const boardForm = $('#board-form');
   let editingBoard = null;
 
-  function openBoardDialog(b = null) {
+  function openBoardDialog(b = null, template = 'blank') {
     editingBoard = b;
     boardForm.reset();
     clearErrors(boardForm);
@@ -334,6 +334,7 @@
     boardForm.elements.description.value = b ? b.description || '' : '';
     $('#board-dialog-title').textContent = b ? 'Edit board' : 'New board';
     $('button[type=submit]', boardForm).textContent = b ? 'Save board' : 'Create board';
+    boardForm.elements.start.value = template;
     $('#starter-row').hidden = Boolean(b);
     $('#copy-choices').innerHTML = boards.map(x => `<option value="copy:${x.id}">${esc(x.name)}</option>`).join('');
     $('#copy-choices').hidden = !boards.length;
@@ -506,7 +507,7 @@
     const facts = [
       k.waitingSince ? `<span class="badge amber">${waitingText(k.waitingSince)}</span>` : '',
       blocked ? '<span class="badge red">Blocked</span>' : '',
-      k.dueDate ? dueBadge(k.dueDate) : '',
+      k.dueDate ? dueBadge(k.dueDate) : Number.isInteger(k.dueAfter) ? `<span class="badge">${plural(k.dueAfter, 'day')} after the start</span>` : '',
       k.priority ? priorityMark(k.priority) : '',
       k.checkTotal ? stat('check', `${k.checkDone}/${k.checkTotal}`, `${k.checkDone} of ${k.checkTotal} checklist items done`) : '',
       k.commentCount ? stat('comment', k.commentCount, plural(k.commentCount, 'comment')) : '',
@@ -1338,6 +1339,7 @@
     if (n.kind === 'suggested') return `suggested ${esc(fmtDay(n.meta.date))} for ${card}`;
     if (n.kind === 'declined') return `declined ${card}`;
     if (n.kind === 'answered') return { approved: `approved ${card}`, changes: `asked for changes to ${card}` }[n.meta.decision] || `replied about ${card}`;
+    if (n.kind === 'onboarded') return `finished onboarding${n.meta.start ? `. The project starts ${esc(fmtDay(n.meta.start))}` : ''}`;
     if (n.kind === 'unblocked') return `finished what ${card} was waiting for`;
     if (n.kind === 'rule') return `changed ${card}, which ${esc(n.meta.why)}`;
     if (n.kind === 'form') return `sent in ${card}`;
@@ -1488,6 +1490,7 @@
     watch: w => watchers.push(w),
     pause: (on) => { paused = on; },
     openCard: (id) => { const [column, k] = allCards().some(x => x.id === id) ? board.columns.flatMap(c => c.cards.map(x => [c, x])).find(([, x]) => x.id === id) : []; if (k) openCardDialog(column, k); },
+    newBoard: template => openBoardDialog(null, template),
     newCard: (values) => { openCardDialog(board.columns[0]); Object.entries(values).forEach(([name, v]) => { cardForm.elements[name].value = v; }); },
     get me() { return me; },
     get board() { return board; },

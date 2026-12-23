@@ -6,6 +6,7 @@ import { createBoard, createColumn, createCard, addMember, updateCard, liveCard 
 import { addComment, addItem, createLabel, updateItem } from '../lib/cards.js';
 import { answerAssignment } from '../lib/promises.js';
 import { askClient } from '../lib/requests.js';
+import { BUILT_IN, createWelcome, sendWelcome } from '../lib/welcome.js';
 import { createMilestone, setBlock } from '../lib/plan.js';
 import { addTime } from '../lib/connect.js';
 
@@ -77,6 +78,9 @@ export async function addDemoData() {
   await askClient(carol, { cardId: landing, kind: 'approval', clientName: 'Priya at Northside', message: 'Are you happy with these photos for the homepage?' }, liveCard);
   await addTime(carol, { cardId: landing, hours: 3, minutes: 30, note: 'Second round of layouts' });
   await addTime(ben, { cardId: bug, minutes: 45 });
+
+  const { id } = await createWelcome(people.devon, { boardName: 'Harbour Cafe site', clientName: 'Sam', remindDays: 3, ...BUILT_IN[0] });
+  await sendWelcome(people.devon, { id });
 
   // A few weeks of finished work, so there's a pace to forecast from.
   const db = await getDb();

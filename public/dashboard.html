@@ -96,10 +96,12 @@
           </div>
           <div class="head-actions">
             <button type="button" class="btn btn-ghost" id="import-board">Import from Trello</button>
+            <button type="button" class="btn btn-ghost" id="onboard-client">Onboard a client</button>
             <button type="button" class="btn btn-primary" id="new-board">+ New board</button>
           </div>
           <input type="file" id="import-file" accept=".json,application/json" hidden />
         </div>
+        <div id="start-box"></div>
         <div class="segmented" id="board-filter" role="group" aria-label="Filter boards">
           <button type="button" data-filter="all">All</button>
           <button type="button" data-filter="mine">Owned by me</button>
@@ -127,6 +129,7 @@
                 <button type="button" id="toggle-activity">Show activity</button>
                 <button type="button" id="open-present">Present this board</button>
                 <button type="button" id="open-milestones">Milestones</button>
+                <button type="button" id="open-onboarding" data-editors>Client onboarding</button>
                 <button type="button" id="open-rules" data-editors>Automations</button>
                 <button type="button" id="open-form" data-editors>Intake form</button>
                 <a id="export-board" download>Export spreadsheet</a>
@@ -137,6 +140,7 @@
           </div>
         </div>
         <div id="presenting-bar"></div>
+        <div id="onboarding-bar"></div>
         <div id="missed-bar"></div>
         <p class="notice" id="board-offline" role="status" hidden>Connection lost. Trying to reconnect…</p>
         <div class="segmented" id="board-views" role="group" aria-label="Show this board as" hidden>
@@ -569,6 +573,74 @@
     </form>
   </dialog>
 
+  <!-- Client onboarding: setting it up, then seeing how it's going -->
+  <dialog id="welcome-dialog" class="dialog" aria-labelledby="welcome-title">
+    <form method="dialog" class="dialog-close"><button aria-label="Close">×</button></form>
+    <h2 id="welcome-title">Onboard a client</h2>
+    <form id="welcome-form" class="form" novalidate>
+      <p class="muted">Your client gets one link to everything you need from them. When they've done it all, the project starts.</p>
+      <label>Start from<select id="welcome-template"></select></label>
+      <button type="button" class="link-danger" id="welcome-forget" hidden>Delete this saved onboarding</button>
+      <label id="welcome-board">Project name<input type="text" name="boardName" maxlength="120" autocomplete="off" required /></label>
+      <div class="row">
+        <label>Client's name<input type="text" name="clientName" maxlength="100" autocomplete="off" required /></label>
+        <label><span>Their email <span class="hint">(optional)</span></span><input type="email" name="clientEmail" maxlength="254" autocomplete="off" /></label>
+      </div>
+      <label>Welcome message<textarea name="intro" rows="3" maxlength="1000"></textarea></label>
+      <fieldset class="rows-field"><legend>What you need from them</legend>
+        <ol class="edit-rows" id="welcome-steps"></ol>
+        <button type="button" class="btn btn-ghost" id="add-step">+ Add a step</button>
+        <p class="muted small">Don't ask for passwords. Ask them to invite you instead.</p>
+      </fieldset>
+      <fieldset class="rows-field"><legend>What happens after that</legend>
+        <p class="muted small">These cards get their due dates when the project starts.</p>
+        <ul class="edit-rows" id="welcome-work"></ul>
+        <button type="button" class="btn btn-ghost" id="add-work">+ Add a card</button>
+      </fieldset>
+      <div class="row">
+        <label>Email reminders<select name="remindDays"><option value="3">Every 3 days</option><option value="2">Every 2 days</option><option value="7">Every week</option><option value="0">Never</option></select></label>
+        <label><span>Save these steps as <span class="hint">(optional)</span></span><input type="text" name="saveAs" maxlength="80" autocomplete="off" placeholder="My website clients" /></label>
+      </div>
+      <p class="error" data-form-error role="alert" hidden></p>
+      <button type="submit" class="btn btn-primary">Set up onboarding</button>
+      <p class="muted small">Nothing is sent yet. You can check it and attach files first.</p>
+    </form>
+  </dialog>
+
+  <dialog id="onboarding-dialog" class="dialog" aria-labelledby="onboarding-title">
+    <form method="dialog" class="dialog-close"><button aria-label="Close">×</button></form>
+    <h2 id="onboarding-title">Client onboarding</h2>
+    <div id="onboarding-body"></div>
+    <div id="onboarding-tools">
+      <details class="more"><summary>Ask for one more thing</summary>
+        <form id="step-form" class="form" novalidate>
+          <div class="row">
+            <label>They need to<select name="kind"><option value="question">answer a question</option><option value="files">send files</option><option value="approval">approve something</option><option value="date">pick a start date</option></select></label>
+            <label>Title<input type="text" name="title" maxlength="160" autocomplete="off" required /></label>
+          </div>
+          <label><span>Details <span class="hint">(optional)</span></span><textarea name="message" rows="2" maxlength="1000"></textarea></label>
+          <p class="error" data-form-error role="alert" hidden></p>
+          <button type="submit" class="btn btn-primary">Add step</button>
+        </form>
+      </details>
+      <details class="more"><summary>Email and reminders</summary>
+        <form id="remind-form" class="form" novalidate>
+          <div class="row">
+            <label>Their email<input type="email" name="clientEmail" maxlength="254" autocomplete="off" /></label>
+            <label>Reminders<select name="remindDays"><option value="0">Never</option><option value="2">Every 2 days</option><option value="3">Every 3 days</option><option value="7">Every week</option></select></label>
+          </div>
+          <p class="muted small">Up to five, and only while something is left to do. Replies go to your email address.</p>
+          <p class="error" data-form-error role="alert" hidden></p>
+          <button type="submit" class="btn btn-primary">Save</button>
+        </form>
+      </details>
+      <div class="dialog-actions">
+        <button type="button" class="btn btn-ghost" id="finish-onboarding">Start the project now</button>
+        <button type="button" class="link-danger" id="close-onboarding">Close onboarding</button>
+      </div>
+    </div>
+  </dialog>
+
   <dialog id="view-dialog" class="dialog dialog-small" aria-labelledby="view-title">
     <form method="dialog" class="dialog-close"><button aria-label="Close">×</button></form>
     <h2 id="view-title">Save this view</h2>
@@ -597,5 +669,6 @@
   <script src="/dashboard/views.js"></script>
   <script src="/dashboard/insight.js"></script>
   <script src="/dashboard/tools.js"></script>
+  <script src="/dashboard/onboarding.js"></script>
 </body>
 </html>
