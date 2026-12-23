@@ -16,7 +16,7 @@ const types = {
   '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml',
   '.png': 'image/png', '.webp': 'image/webp', '.txt': 'text/plain', '.xml': 'application/xml',
 };
-const rewrites = { '/login': '/dashboard', '/signup': '/dashboard', '/reset-password': '/dashboard' };
+const rewrites = { '/login': '/dashboard', '/signup': '/dashboard', '/reset-password': '/dashboard', '/sample': '/dashboard' };
 
 if (!process.env.DATABASE_URL && !process.env.POSTGRES_URL) {
   const [{ localDb }, { addDemoData, DEMO_PASSWORD }] = await Promise.all([import('./local-db.js'), import('./demo-data.js')]);

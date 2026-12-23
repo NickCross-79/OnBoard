@@ -200,6 +200,7 @@
     clearErrors(form);
     if (message) showErrors(form, { message });
     $('#forgot-link').hidden = !canReset;
+    $('#signup-terms').hidden = mode !== 'signup';
     $('#forgot-sent').hidden = true;
     $('#login-switch').innerHTML = mode === 'signup'
       ? 'Already have an account? <a href="/login" data-go="login">Log in</a>'
@@ -287,7 +288,8 @@
 
   function startApp(user) {
     me = user;
-    rememberSignedIn(true);
+    rememberSignedIn(!user.sample); // the public site keeps offering visitors an account
+    $('#sample-bar').hidden = !user.sample;
     if (location.pathname !== '/dashboard') history.replaceState(null, '', `/dashboard${location.hash}`);
     $('#login').hidden = true;
     $('#app').hidden = false;
@@ -1499,6 +1501,15 @@
     get boardId() { return boardId; },
   };
 
+  async function openSample() {
+    $('#sample-loading').hidden = false;
+    try {
+      const { user, boardId: id } = await api('POST', 'sample');
+      history.replaceState(null, '', `/dashboard#board/${id}`);
+      startApp(user);
+    } finally { $('#sample-loading').hidden = true; }
+  }
+
   /* ─── Start ───────────────────────────────────────────── */
   document.addEventListener('DOMContentLoaded', async () => {
     const path = location.pathname.replace(/\/$/, '');
@@ -1511,7 +1522,9 @@
     try {
       const session = await api('GET', 'session');
       canReset = session.passwordReset;
-      if (session.user) { startApp(session.user); return; }
+      const leaving = session.user?.sample && ['/login', '/signup'].includes(path); // from the sample to an account
+      if (session.user && !leaving) { startApp(session.user); return; }
+      if (path === '/sample') { await openSample(); return; }
       rememberSignedIn(false);
       showAuth(path === '/signup' ? 'signup' : 'login');
     } catch (err) {

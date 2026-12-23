@@ -127,6 +127,11 @@ textarea { resize: vertical; }
 .login-card > .btn { align-self: stretch; padding-block: 11px; }
 .login-switch { margin-top: 20px; text-align: center; color: var(--mute); }
 
+.login-switch.small { margin-top: 14px; }
+.sample-bar .btn { padding: 6px 12px; font-size: .88rem; }
+.sample-loading { display: grid; place-items: center; min-height: 100vh; color: var(--mute); }
+.sample-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 20px; padding: 10px 24px; background: var(--surface); border-bottom: 1px solid var(--line); font-size: .92rem; }
+
 /* Shell */
 .topbar {
   position: sticky; top: 0; z-index: 10; display: flex; align-items: center; gap: 28px;

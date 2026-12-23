@@ -5,6 +5,7 @@
    session    GET                       → { user, passwordReset }
    signup     POST { name, email, password }
    login      POST { email, password }
+   sample     POST                      → { user, boardId }   (a visitor's own copy of the sample project, for a day)
    logout     POST
    forgot     POST { email }
    reset      POST { token, password }
@@ -76,7 +77,7 @@
 
 import {
   register, login, sessionUser, sessionCookie, clearedCookie, requireUser, requireSameOrigin,
-  updateProfile, changePassword, deleteAccount, requestReset, resetPassword,
+  updateProfile, changePassword, deleteAccount, requestReset, resetPassword, clearExpired,
 } from '../../lib/auth.js';
 import * as boards from '../../lib/boards.js';
 import * as cards from '../../lib/cards.js';
@@ -92,11 +93,12 @@ import * as connect from '../../lib/connect.js';
 import * as welcome from '../../lib/welcome.js';
 import { getPrefs, savePrefs, getStart, hideStart } from '../../lib/prefs.js';
 import { runDaily } from '../../lib/alerts.js';
+import { startSample, deleteOldSamples } from '../../lib/sample.js';
 import { emailConfigured } from '../../lib/email.js';
 import { handle, json, readJson, HttpError } from '../../lib/http.js';
 
 const { toId } = boards;
-const publicUser = ({ id, name, email }) => ({ id, name, email });
+const publicUser = ({ id, name, email, sample }) => ({ id, name, email, ...(sample && { sample }) });
 const ok = () => json({ ok: true });
 const onCard = { liveCard: boards.liveCard, touch: cards.touch };
 
@@ -112,6 +114,12 @@ const open = {
   },
   'POST signup': async request => signedIn(request, await register(request, await readJson(request)), 201),
   'POST login': async request => signedIn(request, await login(request, await readJson(request))),
+  'POST sample': async (request) => {
+    const current = await sessionUser(request);
+    if (current && !current.sample) throw new HttpError(409, 'You\'re already logged in.');
+    const { user, boardId } = await startSample(request);
+    return json({ user: publicUser(user), boardId }, 201, { 'set-cookie': await sessionCookie(request, user) });
+  },
   'POST logout': async request => json({ ok: true }, 200, { 'set-cookie': clearedCookie(request) }),
   'POST forgot': async (request) => { await requestReset(request, await readJson(request)); return ok(); },
   'POST request-view': async request => json(await requests.viewRequest(request, await readJson(request))),
@@ -126,7 +134,7 @@ const open = {
   'POST form-view': async request => json(await connect.viewForm(await readJson(request))),
   'POST form-send': async (request) => { await connect.sendForm(request, await readJson(request)); return ok(); },
   'GET calendar': async (request, query) => connect.calendarFeed(query.get('key')),
-  'GET daily': async () => json(await runDaily(new Date(), welcome.remindClients)),
+  'GET daily': async () => json(await runDaily(new Date(), welcome.remindClients, async () => { await deleteOldSamples(); await clearExpired(); })),
   'POST reset': async request => signedIn(request, await resetPassword(request, await readJson(request))),
 };
 
@@ -252,13 +260,18 @@ const secured = {
   'GET activity': async user => json({ activity: await boards.recentActivity(user) }),
 };
 
+// What an anonymous visitor in the sample project can't do: reach real people, or store files.
+const NOT_IN_SAMPLE = ['PATCH profile', 'DELETE profile', 'POST password', 'POST members', 'POST files', 'POST import', 'PATCH requests'];
+
 const route = handle(async (request) => {
   const url = new URL(request.url);
   const key = `${request.method} ${url.pathname.replace(/\/+$/, '').split('/').pop()}`;
   requireSameOrigin(request);
   if (Object.hasOwn(open, key)) return open[key](request, url.searchParams);
   if (!Object.hasOwn(secured, key)) throw new HttpError(404, 'Not found.');
-  return secured[key](await requireUser(request), request, url.searchParams);
+  const user = await requireUser(request);
+  if (user.sample && NOT_IN_SAMPLE.includes(key)) throw new HttpError(403, 'That\'s turned off in the sample project. Create a free account to use it.');
+  return secured[key](user, request, url.searchParams);
 });
 
 export { route as GET, route as POST, route as PATCH, route as DELETE };

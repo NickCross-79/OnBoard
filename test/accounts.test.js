@@ -86,3 +86,18 @@ test('deleting an account needs the password', async () => {
   assert.equal((await b.call('DELETE', 'profile', { password: 'temporary one' })).status, 200);
   assert.equal((await b.call('GET', 'boards')).status, 401);
 });
+
+test('deleting an account that has cards assigned to itself on its own board', async () => {
+  const o = people.owner; // last in this file: the owner is gone afterwards
+  const { board } = await o.call('POST', 'boards', { name: 'Mine', starterColumns: true });
+  const { columns } = await o.call('GET', `board?id=${board.id}`);
+  await o.call('POST', 'members', { boardId: board.id, email: people.editor.email, role: 'editor' });
+  await o.call('POST', 'milestones', { boardId: board.id, name: 'M', date: '2027-01-01' });
+  const { milestones } = await o.call('GET', `board?id=${board.id}`);
+  const { card } = await o.call('POST', 'cards', { columnId: columns[0].id, title: 'A', assigneeId: people.editor.id });
+  await o.call('PATCH', `cards?id=${card.id}`, { assigneeId: o.id, milestoneId: milestones[0].id });
+  await people.editor.call('POST', 'cards', { columnId: columns[0].id, title: 'B', assigneeId: o.id });
+  const { card: mine } = await o.call('POST', 'cards', { columnId: columns[0].id, title: 'C', assigneeId: people.editor.id });
+  await people.editor.call('PATCH', `cards?id=${mine.id}`, { assigneeId: o.id });
+  assert.equal((await o.call('DELETE', 'profile', { password: 'correct horse' })).status, 200);
+});

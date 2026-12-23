@@ -14,11 +14,12 @@
   "rewrites": [
     { "source": "/login", "destination": "/dashboard" },
     { "source": "/signup", "destination": "/dashboard" },
-    { "source": "/reset-password", "destination": "/dashboard" }
+    { "source": "/reset-password", "destination": "/dashboard" },
+    { "source": "/sample", "destination": "/dashboard" }
   ],
   "headers": [
     {
-      "source": "/(dashboard|login|signup|reset-password|request|form|welcome)",
+      "source": "/(dashboard|login|signup|reset-password|sample|request|form|welcome)",
       "headers": [
         { "key": "X-Robots-Tag", "value": "noindex, nofollow" },
         { "key": "Cache-Control", "value": "no-store" },

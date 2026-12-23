@@ -13,6 +13,7 @@ database. There's no build step.
 | `public/dashboard.html`, `dashboard/` | Dashboard (also serves `/login`, `/signup` and `/reset-password`) |
 | `public/request.html`, `welcome.html`, `form.html`, `guest.js` | Pages for people without an account: a client's reply, a new client's onboarding, and a board's intake form |
 | `api/app/[resource].js` | The API. Every route is listed at the top of the file |
+| `public/privacy.html`, `terms.html` | Privacy policy and terms. Keep them true: update them when what's stored, how long, or who handles it changes |
 | `public/theme.js` | Light and dark mode, shared by both |
 | `lib/` | Accounts (`auth`), boards and cards (`boards`, `cards`), inbox and search (`inbox`), accepting cards and moving dates (`promises`), client requests (`requests`), client onboarding (`welcome`), catching up new teammates (`catchup`), files, milestones and blockers (`plan`), automations (`rules`), Rewind and forecasts (`insight`), time, import, export, forms and calendars (`connect`), emails (`alerts`), and what every change goes through (`core`) |
 | `scripts/dev-server.js` | Local server |
@@ -82,11 +83,23 @@ daily job, at most five per client, and only while something is left to do.
 Files are kept in the database: 4 MB each, and 100 MB across the boards one
 person owns.
 
+## The sample project
+
+`/sample` gives a visitor their own copy of a project, without an account.
+They're Devon, who has just joined. Copies close after 24 hours and are
+deleted by the next copy or the daily job. Nothing in one can send email,
+store files or add real people (`NOT_IN_SAMPLE` in the API, and the checks for
+`sample.invalid`).
+
+The copy comes from `lib/sample-data.js`. After changing
+`scripts/demo-data.js` or the tables, run `npm run build-sample`. A test fails
+if you forget.
+
 ## The daily job
 
 Vercel calls `/api/app/daily` once a day (see `vercel.json`). It sends the
 morning summary to people who asked for it, and any alerts still waiting. It
-runs at most once a day, however often the address is called.
+also clears old samples, rate limits and password reset records. Emails go out at most once a day, however often the address is called.
 
 ## The forecast
 

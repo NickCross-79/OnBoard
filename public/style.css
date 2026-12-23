@@ -150,6 +150,17 @@ h3 { font-size: 1.05rem; font-weight: 600; letter-spacing: -.02em; }
 .stage-head { max-width: 36em; margin: 0 auto 40px; text-align: center; }
 .stage-head p { margin-top: 12px; color: var(--mute); }
 
+/* Privacy and terms */
+.nav-inner > .brand + .theme-btn:last-child { margin-left: auto; }
+.doc { max-width: 720px; margin-inline: auto; padding-block: clamp(56px, 7vw, 88px); }
+.doc h1 { font-size: clamp(2.2rem, 5vw, 3.2rem); }
+.doc h2 { margin-top: 44px; font-size: 1.35rem; letter-spacing: -.03em; }
+.doc p, .doc ul { margin-top: 14px; }
+.doc ul { padding-left: 20px; }
+.doc li { padding: 3px 0; }
+.doc strong { font-weight: 600; }
+.doc-date { color: var(--mute); }
+
 /* The real thing */
 .shot-cell { padding-top: 64px; }
 .shot img { display: block; width: 100%; height: auto; }
