@@ -1,7 +1,8 @@
 # OnBoard
 
-Project management for small teams and their clients, on boards that stay in sync. A public site at `/`, and a dashboard
-at `/dashboard` for people with an account.
+Project management that gets new people up to speed: teammates who join partway
+through, and new clients. A public site at `/`, and a dashboard at `/dashboard`
+for people with an account.
 
 It's plain HTML, CSS and JavaScript with one Vercel Function and a Postgres
 database. There's no build step.

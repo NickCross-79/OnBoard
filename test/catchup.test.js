@@ -66,9 +66,11 @@ test('the biggest moments, with a step to rewind to', async () => {
   await add('Typo', day(1));
   await o('POST', 'milestones', { boardId: b.id, name: 'Opening night', date: day(9) });
   const cards = async () => (await o('GET', `board?id=${b.id}`)).columns.flatMap(c => c.cards);
+  const nextSecond = () => new Promise(done => setTimeout(done, 1600)); // activity is kept to the second
+  await nextSecond();
   const id = async title => (await cards()).find(k => k.title === title).id;
   await o('PATCH', `cards?id=${await id('Slides')}`, { dueDate: day(8), dateReason: 'client' });
-  await new Promise(done => setTimeout(done, 1600)); // activity is kept to the second
+  await nextSecond();
   await o('PATCH', `cards?id=${await id('Slides')}`, { dueDate: day(12) });
   await o('PATCH', `cards?id=${await id('Typo')}`, { dueDate: day(2) });
   const db = await getDb();

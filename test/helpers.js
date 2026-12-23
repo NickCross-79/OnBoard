@@ -34,5 +34,6 @@ async function join(name) {
 
 export async function start() {
   await setDb(localDb());
-  await Promise.all(['owner', 'editor', 'viewer', 'stranger'].map(async (name) => { people[name] = await join(name); }));
+  // One at a time, so their ids are always in this order.
+  for (const name of ['owner', 'editor', 'viewer', 'stranger']) people[name] = await join(name);
 }

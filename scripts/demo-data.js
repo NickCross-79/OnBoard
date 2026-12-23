@@ -15,6 +15,10 @@ export const DEMO_PASSWORD = 'password';
 
 const day = n => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
 
+const EARLIER = ['Set up error reports', 'Record the demo video', 'Write the help pages', 'Test on older phones', 'Agree on pricing', 'Add password reset',
+  'Interview five customers', 'Choose a payment provider', 'Speed up search', 'Design the welcome email', 'Fix the broken invite link', 'Translate the menus',
+  'Name the plans', 'Draft the privacy policy', 'Sketch the homepage', 'Pick a typeface'];
+
 export async function addDemoData() {
   const request = new Request('http://localhost');
   const people = {};
@@ -99,6 +103,7 @@ export async function addDemoData() {
   await db.query('UPDATE onboard_requests SET created_at = now() - interval \'3 days\'');
   await db.query(
     `INSERT INTO cards (column_id, title, position, created_at, updated_at, done_at, archived_at)
-     SELECT c.id, 'Earlier work ' || n, 100 + n, (now() AT TIME ZONE 'utc') - interval '40 days', now() AT TIME ZONE 'utc', now() - make_interval(days => 2 + n * n / 8), now()
-     FROM columns c, generate_series(1, 16) n WHERE c.board_id = $1 AND c.name = 'Done'`, [launch.boardId]);
+     SELECT c.id, ($2::jsonb ->> (n - 1)), 100 + n, (now() AT TIME ZONE 'utc') - interval '40 days', now() AT TIME ZONE 'utc', now() - make_interval(days => 2 + n * n / 8), now()
+     FROM columns c, generate_series(1, 16) n WHERE c.board_id = $1 AND c.name = 'Done'`, [launch.boardId, JSON.stringify(EARLIER)]);
+  await db.query('UPDATE card_activity SET created_at = created_at - interval \'41 days\' WHERE board_id = $1 AND action = \'member.added\'', [launch.boardId]);
 }
