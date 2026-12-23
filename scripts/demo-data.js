@@ -129,5 +129,5 @@ export async function addDemoData(live = false) {
     `INSERT INTO cards (column_id, title, position, created_at, updated_at, done_at, archived_at)
      SELECT c.id, ($2::jsonb ->> (n - 1)), 100 + n, (now() AT TIME ZONE 'utc') - interval '40 days', now() AT TIME ZONE 'utc', now() - make_interval(days => 2 + n * n / 8), now()
      FROM columns c, generate_series(1, 16) n WHERE c.board_id = $1 AND c.name = 'Done'`, [launch.boardId, JSON.stringify(EARLIER)]);
-  await db.query('UPDATE card_activity SET created_at = created_at - interval \'41 days\' WHERE board_id = $1 AND action = \'member.added\'', [launch.boardId]);
+  await db.query('UPDATE card_activity SET created_at = created_at - interval \'41 days\' WHERE board_id = $1 AND action = \'member.added\' AND (NOT $2 OR meta ->> \'member\' <> \'Devon Park\')', [launch.boardId, live]);
 }

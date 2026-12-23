@@ -42,6 +42,7 @@ test('each visitor gets their own copy, in the middle of things', async () => {
   const catchup = await a.call('GET', `catchup?board=${a.boardId}`);
   assert.ok(catchup.moments.length >= 4);
   assert.ok(catchup.moments.some(m => m.step));
+  assert.match(catchup.moments.at(-1).text, /^added Devon Park/); // just now, not weeks ago
 
   // They can change things, including after rewinding material was copied in.
   const { id } = cards.find(k => k.title === 'Prepare press kit');
