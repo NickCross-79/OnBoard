@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Dashboard | OnBoard</title>
+  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400..700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/dashboard/dashboard.css" />
+</head>
+<body>
+
+  <!-- ─── LOG IN / SIGN UP ───────────────────────────────── -->
+  <main class="login" id="login" hidden>
+    <div class="login-wrap">
+      <a href="/" class="login-brand"><img src="/assets/favicon.svg" alt="" />OnBoard</a>
+
+      <form class="login-card form" data-auth="login" novalidate>
+        <h1>Log in</h1>
+        <label>Email<input type="email" name="email" autocomplete="username" required /></label>
+        <label>Password<input type="password" name="password" autocomplete="current-password" required /></label>
+        <p class="error" data-form-error role="alert" hidden></p>
+        <button type="submit" class="btn btn-primary">Log in</button>
+        <a href="#forgot" class="small" id="forgot-link" hidden>Forgot your password?</a>
+      </form>
+
+      <form class="login-card form" data-auth="signup" novalidate hidden>
+        <h1>Create your account</h1>
+        <label>Name<input type="text" name="name" autocomplete="name" maxlength="100" required /></label>
+        <label>Email<input type="email" name="email" autocomplete="username" maxlength="254" required /></label>
+        <label><span>Password <span class="hint">(at least 8 characters)</span></span><input type="password" name="password" autocomplete="new-password" required /></label>
+        <p class="error" data-form-error role="alert" hidden></p>
+        <button type="submit" class="btn btn-primary">Create account</button>
+      </form>
+
+      <form class="login-card form" data-auth="forgot" novalidate hidden>
+        <h1>Reset your password</h1>
+        <p class="muted">Enter your email and we'll send you a link to choose a new one.</p>
+        <label>Email<input type="email" name="email" autocomplete="username" required /></label>
+        <p class="error" data-form-error role="alert" hidden></p>
+        <p class="success" id="forgot-sent" role="status" hidden>If that email has an account, a link is on its way.</p>
+        <button type="submit" class="btn btn-primary">Send link</button>
+      </form>
+
+      <form class="login-card form" data-auth="reset" novalidate hidden>
+        <h1>Choose a new password</h1>
+        <label><span>New password <span class="hint">(at least 8 characters)</span></span><input type="password" name="password" autocomplete="new-password" required /></label>
+        <p class="error" data-form-error role="alert" hidden></p>
+        <button type="submit" class="btn btn-primary">Save and log in</button>
+      </form>
+
+      <p class="login-switch" id="login-switch"></p>
+    </div>
+  </main>
+
+  <!-- ─── APP ────────────────────────────────────────────── -->
+  <div class="app" id="app" hidden>
+    <header class="topbar">
+      <a href="#boards" class="brand"><img src="/assets/favicon.svg" alt="" /><span>OnBoard</span></a>
+      <nav class="tabs" aria-label="Sections">
+        <a href="#boards" data-view="boards">Boards</a>
+        <a href="#tasks" data-view="tasks">My tasks</a>
+        <a href="#team" data-view="team">Team</a>
+        <a href="#activity" data-view="activity">Activity</a>
+        <a href="#settings" data-view="settings">Settings</a>
+      </nav>
+      <div class="topbar-actions">
+        <a href="/" target="_blank" rel="noopener">View site ↗</a>
+        <button type="button" id="logout">Log out</button>
+      </div>
+    </header>
+
+    <main class="content">
+
+      <!-- Boards -->
+      <section class="view" data-view="boards" hidden>
+        <div class="view-head">
+          <div>
+            <h1>Boards</h1>
+            <p class="muted">Every board you own or have been added to.</p>
+          </div>
+          <button type="button" class="btn btn-primary" id="new-board">+ New board</button>
+        </div>
+        <div class="segmented" id="board-filter" role="group" aria-label="Filter boards">
+          <button type="button" data-filter="all">All</button>
+          <button type="button" data-filter="mine">Owned by me</button>
+          <button type="button" data-filter="shared">Shared with me</button>
+        </div>
+        <div id="board-list" class="list" aria-live="polite"></div>
+      </section>
+
+      <!-- One board -->
+      <section class="view" data-view="board" hidden>
+        <div class="view-head board-head">
+          <div>
+            <a href="#boards" class="back">← All boards</a>
+            <h1><span id="board-name"></span> <span class="badge" id="board-role"></span></h1>
+            <p class="muted" id="board-sub"></p>
+          </div>
+          <div class="head-actions">
+            <div class="online" id="board-online" role="group" aria-label="People viewing this board now"></div>
+            <button type="button" class="btn btn-ghost" id="toggle-activity" aria-expanded="false" aria-controls="board-activity">Activity</button>
+            <button type="button" class="btn btn-ghost" id="open-members">Members</button>
+            <button type="button" class="btn btn-ghost" id="edit-board">Edit board</button>
+          </div>
+        </div>
+        <p class="notice" id="board-offline" role="status" hidden>Connection lost. Trying to reconnect…</p>
+        <div class="board-wrap">
+          <div class="columns" id="columns"></div>
+          <aside class="card board-activity" id="board-activity" hidden>
+            <h3>Activity</h3>
+            <ul class="timeline" id="board-timeline"></ul>
+          </aside>
+        </div>
+      </section>
+
+      <!-- My tasks -->
+      <section class="view" data-view="tasks" hidden>
+        <div class="view-head">
+          <div>
+            <h1>My tasks</h1>
+            <p class="muted">Cards assigned to you, from all your boards.</p>
+          </div>
+        </div>
+        <div class="segmented" id="task-filter" role="group" aria-label="Filter tasks">
+          <button type="button" data-filter="open">To do</button>
+          <button type="button" data-filter="overdue">Overdue</button>
+          <button type="button" data-filter="done">Done</button>
+        </div>
+        <div id="task-list" class="list" aria-live="polite"></div>
+      </section>
+
+      <!-- Team -->
+      <section class="view" data-view="team" hidden>
+        <div class="view-head">
+          <div>
+            <h1>Team</h1>
+            <p class="muted">Everyone you share a board with. To add someone, open a board you own and choose Members.</p>
+          </div>
+        </div>
+        <div class="toolbar"><input type="search" id="team-search" placeholder="Search by name or email" aria-label="Search team" /></div>
+        <div id="team-list" class="list" aria-live="polite"></div>
+      </section>
+
+      <!-- Activity -->
+      <section class="view" data-view="activity" hidden>
+        <div class="view-head">
+          <div>
+            <h1>Activity</h1>
+            <p class="muted">The latest changes on all your boards.</p>
+          </div>
+        </div>
+        <div class="card"><ul class="timeline" id="all-activity" aria-live="polite"></ul></div>
+      </section>
+
+      <!-- Settings -->
+      <section class="view" data-view="settings" hidden>
+        <div class="view-head">
+          <div>
+            <h1>Settings</h1>
+            <p class="muted">Your account details and password.</p>
+          </div>
+        </div>
+        <div class="card settings-card">
+          <h2>Your details</h2>
+          <form id="profile-form" class="form" novalidate>
+            <label>Name<input type="text" name="name" autocomplete="name" maxlength="100" required /></label>
+            <label>Email<input type="email" name="email" autocomplete="email" maxlength="254" required /></label>
+            <p class="error" data-form-error role="alert" hidden></p>
+            <button type="submit" class="btn btn-primary">Save details</button>
+          </form>
+        </div>
+        <div class="card settings-card">
+          <h2>Change password</h2>
+          <p class="muted small">This logs you out on every other device and browser.</p>
+          <form id="password-form" class="form" novalidate>
+            <label>Current password<input type="password" name="currentPassword" autocomplete="current-password" required /></label>
+            <label><span>New password <span class="hint">(at least 8 characters)</span></span><input type="password" name="newPassword" autocomplete="new-password" required /></label>
+            <label>Confirm new password<input type="password" name="confirmPassword" autocomplete="new-password" required /></label>
+            <p class="error" data-form-error role="alert" hidden></p>
+            <button type="submit" class="btn btn-primary">Change password</button>
+          </form>
+        </div>
+        <div class="card settings-card">
+          <h2>Delete account</h2>
+          <p class="muted small">This permanently deletes your account and every board you own, including for the people you share them with.</p>
+          <form id="delete-form" class="form" novalidate>
+            <label>Your password<input type="password" name="password" autocomplete="current-password" required /></label>
+            <p class="error" data-form-error role="alert" hidden></p>
+            <button type="submit" class="btn btn-danger">Delete my account</button>
+          </form>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ─── DIALOGS ────────────────────────────────────────── -->
+  <dialog id="board-dialog" class="dialog" aria-labelledby="board-dialog-title">
+    <form method="dialog" class="dialog-close"><button aria-label="Close">×</button></form>
+    <h2 id="board-dialog-title">New board</h2>
+    <form id="board-form" class="form" novalidate>
+      <label>Name<input type="text" name="name" maxlength="120" required /></label>
+      <label><span>Description <span class="hint">(optional)</span></span><textarea name="description" rows="3" maxlength="500"></textarea></label>
+      <label class="check" id="starter-row"><input type="checkbox" name="starterColumns" checked /> Start with To do, Doing and Done columns</label>
+      <p class="error" data-form-error role="alert" hidden></p>
+      <div class="dialog-actions">
+        <button type="submit" class="btn btn-primary">Create board</button>
+        <button type="button" class="link-danger" id="delete-board" hidden>Delete this board</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="card-dialog" class="dialog" aria-labelledby="card-dialog-title">
+    <form method="dialog" class="dialog-close"><button aria-label="Close">×</button></form>
+    <h2 id="card-dialog-title">New card</h2>
+    <form id="card-form" class="form" novalidate>
+      <label>Title<input type="text" name="title" maxlength="160" required /></label>
+      <label>Description<textarea name="description" rows="4" maxlength="2000"></textarea></label>
+      <div class="row">
+        <label>Assigned to<select name="assigneeId"></select></label>
+        <label>Due date<input type="date" name="dueDate" /></label>
+      </div>
+      <label>Column<select name="columnId"></select></label>
+      <p class="error" data-form-error role="alert" hidden></p>
+      <div class="dialog-actions">
+        <button type="submit" class="btn btn-primary">Save card</button>
+        <button type="button" class="link-danger" id="delete-card">Delete this card</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="column-dialog" class="dialog" aria-labelledby="column-dialog-title">
+    <form method="dialog" class="dialog-close"><button aria-label="Close">×</button></form>
+    <h2 id="column-dialog-title">New column</h2>
+    <form id="column-form" class="form" novalidate>
+      <label>Name<input type="text" name="name" maxlength="60" required /></label>
+      <p class="error" data-form-error role="alert" hidden></p>
+      <div class="dialog-actions">
+        <button type="submit" class="btn btn-primary">Save column</button>
+        <button type="button" class="link-danger" id="delete-column">Delete this column</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="members-dialog" class="dialog" aria-labelledby="members-dialog-title">
+    <form method="dialog" class="dialog-close"><button aria-label="Close">×</button></form>
+    <h2 id="members-dialog-title">Members</h2>
+    <ul id="member-list" class="members"></ul>
+    <form id="member-form" class="form" novalidate>
+      <h3>Add someone</h3>
+      <div class="row">
+        <label>Their email<input type="email" name="email" maxlength="254" required /></label>
+        <label>Role
+          <select name="role"><option value="editor">Editor: can change cards</option><option value="viewer">Viewer: can only look</option></select>
+        </label>
+      </div>
+      <p class="muted small">They need an OnBoard account first.</p>
+      <p class="error" data-form-error role="alert" hidden></p>
+      <button type="submit" class="btn btn-primary">Add to board</button>
+    </form>
+    <button type="button" class="link-danger" id="leave-board" hidden>Leave this board</button>
+  </dialog>
+
+  <dialog id="confirm-dialog" class="dialog dialog-small" aria-labelledby="confirm-title">
+    <h2 id="confirm-title"></h2>
+    <p class="muted" id="confirm-text"></p>
+    <div class="dialog-actions">
+      <button type="button" class="btn btn-danger" id="confirm-yes"></button>
+      <button type="button" class="btn btn-ghost" id="confirm-no">Keep it</button>
+    </div>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="/vendor/sortable.min.js"></script>
+  <script src="/dashboard/dashboard.js"></script>
+</body>
+</html>
