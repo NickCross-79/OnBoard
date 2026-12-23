@@ -67,15 +67,19 @@
       <nav class="tabs" aria-label="Sections">
         <a href="#boards" data-view="boards">Boards</a>
         <a href="#tasks" data-view="tasks">My tasks</a>
+        <a href="#inbox" data-view="inbox">Inbox<span class="tab-count" id="inbox-count" hidden></span></a>
         <a href="#team" data-view="team">Team</a>
         <a href="#activity" data-view="activity">Activity</a>
         <a href="#settings" data-view="settings">Settings</a>
       </nav>
       <div class="topbar-actions">
+        <button type="button" class="search-btn" id="open-search" aria-label="Search" aria-keyshortcuts="/">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M16.5 16.5 21 21"/></svg><span>Search</span><kbd>/</kbd>
+        </button>
         <button type="button" class="theme-btn" data-theme-toggle aria-label="Switch theme">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="moon" d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7z"/><g class="sun"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></g></svg>
         </button>
-        <a href="/" target="_blank" rel="noopener">View site ↗</a>
+        <a href="/" class="view-site" target="_blank" rel="noopener">View site ↗</a>
         <button type="button" id="logout">Log out</button>
       </div>
     </header>
@@ -109,12 +113,27 @@
           </div>
           <div class="head-actions">
             <div class="online" id="board-online" role="group" aria-label="People viewing this board now"></div>
+            <button type="button" class="btn btn-ghost" id="toggle-filters" aria-expanded="false" aria-controls="board-filters">Filter</button>
             <button type="button" class="btn btn-ghost" id="toggle-activity" aria-expanded="false" aria-controls="board-activity">Activity</button>
             <button type="button" class="btn btn-ghost" id="open-members">Members</button>
+            <button type="button" class="btn btn-ghost" id="open-archive">Archive</button>
             <button type="button" class="btn btn-ghost" id="edit-board">Edit board</button>
           </div>
         </div>
         <p class="notice" id="board-offline" role="status" hidden>Connection lost. Trying to reconnect…</p>
+        <form class="filters" id="board-filters" role="search" aria-label="Filter cards" hidden>
+          <input type="search" name="text" placeholder="Words in the card" aria-label="Words in the card" />
+          <select name="assignee" aria-label="Assigned to"></select>
+          <select name="label" aria-label="Label"></select>
+          <select name="priority" aria-label="Priority">
+            <option value="">Any priority</option><option value="urgent">Urgent</option><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option><option value="none">No priority</option>
+          </select>
+          <select name="due" aria-label="Due date">
+            <option value="">Any due date</option><option value="overdue">Overdue</option><option value="week">Due in 7 days</option><option value="none">No due date</option>
+          </select>
+          <button type="reset" class="btn btn-ghost" id="clear-filters" hidden>Clear filters</button>
+          <p class="muted small" id="filter-result" role="status"></p>
+        </form>
         <div class="board-wrap">
           <div class="columns" id="columns"></div>
           <aside class="card board-activity" id="board-activity" hidden>
@@ -138,6 +157,22 @@
           <button type="button" data-filter="done">Done</button>
         </div>
         <div id="task-list" class="list" aria-live="polite"></div>
+      </section>
+
+      <!-- Inbox -->
+      <section class="view" data-view="inbox" hidden>
+        <div class="view-head">
+          <div>
+            <h1>Inbox</h1>
+            <p class="muted">Mentions, comments, and changes to cards you're assigned to.</p>
+          </div>
+          <button type="button" class="btn btn-ghost" id="read-all" hidden>Mark all as read</button>
+        </div>
+        <div class="segmented" id="inbox-filter" role="group" aria-label="Filter inbox">
+          <button type="button" data-filter="unread">Unread</button>
+          <button type="button" data-filter="all">All</button>
+        </div>
+        <div id="inbox-list" class="list" aria-live="polite"></div>
       </section>
 
       <!-- Team -->
@@ -223,20 +258,91 @@
   <dialog id="card-dialog" class="dialog" aria-labelledby="card-dialog-title">
     <form method="dialog" class="dialog-close"><button aria-label="Close">×</button></form>
     <h2 id="card-dialog-title">New card</h2>
-    <form id="card-form" class="form" novalidate>
-      <label>Title<input type="text" name="title" maxlength="160" required /></label>
-      <label>Description<textarea name="description" rows="4" maxlength="2000"></textarea></label>
-      <div class="row">
-        <label>Assigned to<select name="assigneeId"></select></label>
-        <label>Due date<input type="date" name="dueDate" /></label>
+    <div class="card-cols">
+      <div>
+        <form id="card-form" class="form" novalidate>
+          <label>Title<input type="text" name="title" maxlength="160" required /></label>
+          <label>Description<textarea name="description" rows="4" maxlength="2000"></textarea></label>
+          <div class="row">
+            <label>Assigned to<select name="assigneeId"></select></label>
+            <label>Due date<input type="date" name="dueDate" /></label>
+            <label>Column<select name="columnId"></select></label>
+            <label>Priority<select name="priority">
+              <option value="">None</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option><option value="urgent">Urgent</option>
+            </select></label>
+          </div>
+          <fieldset class="labels-field">
+            <legend>Labels</legend>
+            <div class="label-picks" id="card-labels"></div>
+          </fieldset>
+          <p class="error" data-form-error role="alert" hidden></p>
+          <div class="dialog-actions">
+            <button type="submit" class="btn btn-primary">Save card</button>
+            <button type="button" class="link-plain" id="archive-card">Archive this card</button>
+          </div>
+        </form>
       </div>
-      <label>Column<select name="columnId"></select></label>
+
+      <div class="card-side" id="card-side">
+        <section aria-labelledby="checklist-title">
+          <h3 id="checklist-title">Checklist <span class="muted" id="check-count"></span></h3>
+          <ul class="checklist" id="checklist"></ul>
+          <form id="check-form" class="inline-form" novalidate>
+            <input type="text" name="text" maxlength="200" placeholder="Add an item" aria-label="New checklist item" autocomplete="off" />
+            <button type="submit" class="btn btn-ghost">Add</button>
+            <p class="error" data-form-error role="alert" hidden></p>
+          </form>
+        </section>
+        <section>
+          <div class="segmented" id="card-tabs" role="group" aria-label="Show">
+            <button type="button" data-filter="comments">Comments</button>
+            <button type="button" data-filter="history">History</button>
+          </div>
+          <div id="card-comments">
+            <ul class="comments" id="comment-list"></ul>
+            <form id="comment-form" class="comment-form" novalidate>
+              <div class="mention-wrap">
+                <textarea name="body" rows="2" maxlength="4000" placeholder="Write a comment. Type @ to mention someone." aria-label="Comment" aria-controls="mention-list" aria-autocomplete="list"></textarea>
+                <ul class="mention-list" id="mention-list" role="listbox" aria-label="People on this board" hidden></ul>
+              </div>
+              <p class="error" data-form-error role="alert" hidden></p>
+              <div class="comment-actions">
+                <button type="submit" class="btn btn-primary">Comment</button>
+                <button type="button" class="btn btn-ghost" id="cancel-edit" hidden>Cancel</button>
+              </div>
+            </form>
+          </div>
+          <ul class="timeline" id="card-history" hidden></ul>
+        </section>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="labels-dialog" class="dialog" aria-labelledby="labels-dialog-title">
+    <form method="dialog" class="dialog-close"><button aria-label="Close">×</button></form>
+    <h2 id="labels-dialog-title">Labels on this board</h2>
+    <ul class="label-list" id="label-list"></ul>
+    <form id="label-form" class="form" novalidate>
+      <h3 id="label-form-title">Add a label</h3>
+      <label>Name<input type="text" name="name" maxlength="40" autocomplete="off" /></label>
+      <fieldset class="labels-field"><legend>Color</legend><div class="swatches" id="label-colors"></div></fieldset>
       <p class="error" data-form-error role="alert" hidden></p>
-      <div class="dialog-actions">
-        <button type="submit" class="btn btn-primary">Save card</button>
-        <button type="button" class="link-danger" id="delete-card">Delete this card</button>
+      <div class="comment-actions">
+        <button type="submit" class="btn btn-primary">Add label</button>
+        <button type="button" class="btn btn-ghost" id="cancel-label" hidden>Cancel</button>
       </div>
     </form>
+  </dialog>
+
+  <dialog id="archive-dialog" class="dialog" aria-labelledby="archive-dialog-title">
+    <form method="dialog" class="dialog-close"><button aria-label="Close">×</button></form>
+    <h2 id="archive-dialog-title">Archive</h2>
+    <div id="archive-list"></div>
+  </dialog>
+
+  <dialog id="search-dialog" class="dialog search-dialog" aria-label="Search">
+    <input type="search" id="search-input" placeholder="Search cards, comments and boards" aria-label="Search cards, comments and boards" autocomplete="off" />
+    <div id="search-results" aria-live="polite"></div>
   </dialog>
 
   <dialog id="column-dialog" class="dialog" aria-labelledby="column-dialog-title">
@@ -247,7 +353,7 @@
       <p class="error" data-form-error role="alert" hidden></p>
       <div class="dialog-actions">
         <button type="submit" class="btn btn-primary">Save column</button>
-        <button type="button" class="link-danger" id="delete-column">Delete this column</button>
+        <button type="button" class="link-plain" id="archive-column">Archive this column</button>
       </div>
     </form>
   </dialog>
@@ -280,7 +386,7 @@
     </div>
   </dialog>
 
-  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden><span></span><button type="button" hidden></button></div>
 
   <script src="/vendor/sortable.min.js"></script>
   <script src="/dashboard/dashboard.js"></script>

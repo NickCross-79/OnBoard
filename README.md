@@ -12,7 +12,7 @@ database. There's no build step.
 | `public/dashboard.html`, `dashboard/` | Dashboard (also serves `/login`, `/signup` and `/reset-password`) |
 | `api/app/[resource].js` | The API. Every route is listed at the top of the file |
 | `public/theme.js` | Light and dark mode, shared by both |
-| `lib/` | Accounts, boards, database and email |
+| `lib/` | Accounts (`auth`), boards and cards (`boards`, `cards`), inbox and search (`inbox`), and what every change goes through (`core`) |
 | `scripts/dev-server.js` | Local server |
 
 ## Run it locally
@@ -36,8 +36,9 @@ Demo accounts exist only in the temporary local database.
    - **Start fresh:** under **Storage**, create a **Neon** database and connect it to the project. This sets `DATABASE_URL` for you.
 3. Redeploy.
 
-Tables are created on first use. On an existing database, only missing tables
-and indexes are added, and old passwords keep working.
+Tables are created on first use. When a new version needs more, they're added
+the first time it runs. Nothing is ever dropped or rewritten, so the version
+before it keeps working too. See `lib/schema.js`.
 
 | Variable | What it's for |
 | --- | --- |
@@ -55,12 +56,21 @@ someone else is there or something changed in the last minute, and every
 8 seconds otherwise. It stops while the tab is hidden. If nothing is new, the
 reply is only a version number and who's online.
 
+## History
+
+Activity (`card_activity`) is the readable list people see. `onboard_history`
+is the complete record: every value each edit changed, starting from a copy of
+the whole board. `applyChange` in `lib/core.js` replays it. Any change made
+through `edit()` is recorded without extra code. Comments aren't part of it.
+
 ## Permissions
 
-Checked in `lib/boards.js` on every request.
+Checked in `lib/core.js` on every request.
 
 | | Viewer | Editor | Owner |
 | --- | --- | --- | --- |
 | See the board and its history | Yes | Yes | Yes |
-| Change cards, columns and board details | | Yes | Yes |
+| Change cards, columns, labels and board details | | Yes | Yes |
+| Comment, and edit or delete your own comments | | Yes | Yes |
+| Delete anyone's comments | | | Yes |
 | Manage members, delete the board | | | Yes |
