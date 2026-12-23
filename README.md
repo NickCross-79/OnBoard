@@ -1,6 +1,6 @@
 # OnBoard
 
-Shared kanban boards that stay in sync. A public site at `/`, and a dashboard
+Project management for small teams and their clients, on boards that stay in sync. A public site at `/`, and a dashboard
 at `/dashboard` for people with an account.
 
 It's plain HTML, CSS and JavaScript with one Vercel Function and a Postgres
@@ -10,9 +10,10 @@ database. There's no build step.
 | --- | --- |
 | `public/index.html`, `style.css`, `main.js` | Public site |
 | `public/dashboard.html`, `dashboard/` | Dashboard (also serves `/login`, `/signup` and `/reset-password`) |
+| `public/request.html`, `form.html`, `guest.js` | Pages for people without an account: a client's reply, and a board's intake form |
 | `api/app/[resource].js` | The API. Every route is listed at the top of the file |
 | `public/theme.js` | Light and dark mode, shared by both |
-| `lib/` | Accounts (`auth`), boards and cards (`boards`, `cards`), inbox and search (`inbox`), and what every change goes through (`core`) |
+| `lib/` | Accounts (`auth`), boards and cards (`boards`, `cards`), inbox and search (`inbox`), accepting cards and moving dates (`promises`), client requests (`requests`), files, milestones and blockers (`plan`), automations (`rules`), Rewind and forecasts (`insight`), time, import, export, forms and calendars (`connect`), emails (`alerts`), and what every change goes through (`core`) |
 | `scripts/dev-server.js` | Local server |
 
 ## Run it locally
@@ -43,8 +44,9 @@ before it keeps working too. See `lib/schema.js`.
 | Variable | What it's for |
 | --- | --- |
 | `DATABASE_URL` | **Required.** Postgres connection string. |
-| `RESEND_API_KEY`, `EMAIL_FROM` | Optional. Password reset emails through [Resend](https://resend.com). Without both, the "Forgot your password?" link is hidden. |
-| `SITE_URL` | Optional. Public address used in those emails. Defaults to the Vercel production domain. |
+| `RESEND_API_KEY`, `EMAIL_FROM` | Optional. Email through [Resend](https://resend.com): password resets, inbox alerts, the morning summary and client requests. Without both, "Forgot your password?" is hidden and no email is sent. |
+| `EMAIL_DAILY_LIMIT` | Optional. The most alert emails to send in a day. Defaults to 80, to stay under Resend's free limit. |
+| `SITE_URL` | Optional. Public address used in emails, client links, forms and calendars. Defaults to the Vercel production domain. |
 
 Preview deployments use whichever database their `DATABASE_URL` points to. Set
 the variable for Production only if previews shouldn't touch real data.
@@ -63,6 +65,28 @@ is the complete record: every value each edit changed, starting from a copy of
 the whole board. `applyChange` in `lib/core.js` replays it. Any change made
 through `edit()` is recorded without extra code. Comments aren't part of it.
 
+## Clients and links
+
+Client requests, intake forms and calendars work without an account. Their
+addresses contain a signed key, so anyone with the address can use it. A
+request takes one reply. Closing it stops its address working.
+
+Files are kept in the database: 4 MB each, and 100 MB across the boards one
+person owns.
+
+## The daily job
+
+Vercel calls `/api/app/daily` once a day (see `vercel.json`). It sends the
+morning summary to people who asked for it, and any alerts still waiting. It
+runs at most once a day, however often the address is called.
+
+## The forecast
+
+`lib/insight.js` picks random days from the board's last 8 weeks and counts how
+long the open cards would take at that pace, 2,000 times over. It shows the
+date half of those runs met, and the date 85% did. It needs a week of history
+and 5 finished cards.
+
 ## Permissions
 
 Checked in `lib/core.js` on every request.
@@ -71,6 +95,8 @@ Checked in `lib/core.js` on every request.
 | --- | --- | --- | --- |
 | See the board and its history | Yes | Yes | Yes |
 | Change cards, columns, labels and board details | | Yes | Yes |
+| Accept or decline a card you're assigned | Yes | Yes | Yes |
 | Comment, and edit or delete your own comments | | Yes | Yes |
+| Files, client requests, time, milestones, automations and the intake form | | Yes | Yes |
 | Delete anyone's comments | | | Yes |
 | Manage members, delete the board | | | Yes |

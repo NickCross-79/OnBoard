@@ -17,9 +17,13 @@
     constructor(message, status, details) { super(message); this.status = status; this.details = details; }
   }
 
+  /** `body` is sent as JSON, or as it is when it's a File. */
   async function api(method, path, body) {
     const opts = { method, headers: { Accept: 'application/json' }, credentials: 'same-origin' };
-    if (body !== undefined) {
+    if (body instanceof File) {
+      opts.body = body;
+      opts.headers['X-File-Name'] = encodeURIComponent(body.name);
+    } else if (body !== undefined) {
       opts.body = JSON.stringify(body);
       opts.headers['Content-Type'] = 'application/json';
     }
@@ -122,6 +126,7 @@
   const COLORS = ['#0369a1', '#7c3aed', '#b45309', '#047857', '#b91c1c', '#be185d', '#0f766e', '#4338ca'];
   const initials = name => name.split(' ').filter(Boolean).slice(0, 2).map(p => [...p][0].toUpperCase()).join('');
   const avatar = p => `<span class="avatar" style="background:${COLORS[p.id % COLORS.length]}" title="${esc(p.name)}" role="img" aria-label="${esc(p.name)}">${esc(initials(p.name))}</span>`;
+  const OUTSIDER = { id: 0, name: 'OnBoard' };
   const FORMER = { id: 0, name: 'Former member' }; // comments outlive accounts
   const ROLE = { owner: 'Owner', editor: 'Editor', viewer: 'Viewer' };
   const roleBadge = role => `<span class="badge${role === 'owner' ? ' blue' : ''}">${ROLE[role] || ''}</span>`;
@@ -231,7 +236,8 @@
     rememberSignedIn(false);
     // Don't leave one person's data on the page for the next.
     ['#board-list', '#task-list', '#inbox-list', '#team-list', '#all-activity', '#columns', '#board-timeline',
-      '#checklist', '#comment-list', '#card-history', '#archive-list', '#label-list', '#search-results'].forEach((s) => { $(s).innerHTML = ''; });
+      '#checklist', '#comment-list', '#card-history', '#archive-list', '#label-list', '#search-results',
+      '#alt-view', '#file-list', '#request-list', '#time-list', '#rewind-bar', '#presenting-bar', '#missed-bar', '#timer-chip'].forEach((s) => { $(s).innerHTML = ''; });
   }
 
   $('#logout').addEventListener('click', async () => {
@@ -329,6 +335,8 @@
     $('#board-dialog-title').textContent = b ? 'Edit board' : 'New board';
     $('button[type=submit]', boardForm).textContent = b ? 'Save board' : 'Create board';
     $('#starter-row').hidden = Boolean(b);
+    $('#copy-choices').innerHTML = boards.map(x => `<option value="copy:${x.id}">${esc(x.name)}</option>`).join('');
+    $('#copy-choices').hidden = !boards.length;
     $('#delete-board').hidden = !b || b.role !== 'owner';
     boardDlg.showModal();
   }
@@ -340,7 +348,10 @@
       toast('Board saved.');
       refreshBoard();
     } else {
-      const { board } = await api('POST', 'boards', { ...data, starterColumns: Boolean(data.starterColumns) });
+      const { board } = await api('POST', 'boards', {
+        name: data.name, description: data.description,
+        ...(data.start.startsWith('copy:') ? { copyFrom: data.start.slice(5) } : { template: data.start }),
+      });
       boardDlg.close();
       location.hash = `board/${board.id}`;
     }
@@ -369,13 +380,21 @@
   let dragging = false;
   let lastChange = 0;
   let sortables = [];
+  let paused = false;      // while rewinding, the screen shows the past
   let linkedCard = null;   // a card to open once the board has loaded
 
   const canEdit = () => board && board.board.role !== 'viewer';
-  const person = id => board.members.find(m => m.id === id);
+  const person = (id, src = board) => src.members.find(m => m.id === id);
+  const allCards = (src = board) => src.columns.flatMap(c => c.cards);
+  /** Cards in the last column are done. */
+  const doneIds = (src = board) => new Set(src.columns.length > 1 ? src.columns.at(-1).cards.map(k => k.id) : []);
+  const openBlockers = (k, src = board) => { const done = doneIds(src); return k.blockedBy.filter(id => !done.has(id)); };
+  const watchers = []; // other files, told when there's news from the server
+  const tell = (event, ...args) => watchers.forEach(w => w[event]?.(...args));
 
   function stopBoard() {
     clearTimeout(boardTimer);
+    if (boardId) tell('leave');
     boardRequest += 1;
     boardId = null;
     board = null;
@@ -397,6 +416,7 @@
     $('#board-offline').hidden = true;
     $$('.board-head .btn').forEach((b) => { b.hidden = true; });
     $('#columns').innerHTML = '<p class="muted">Loading…</p>';
+    $('#board-views').hidden = true;
     return refreshBoard();
   }
 
@@ -417,15 +437,17 @@
       if (request !== boardRequest || dragging || saving) return;
       $('#board-offline').hidden = true;
       setUnread(data.unread);
-      if (data.unchanged) {
-        board.viewers = data.viewers;
+      if (data.unchanged || paused) {
+        Object.assign(board, { viewers: data.viewers, presenting: data.presenting, timer: data.timer });
         renderOnline();
       } else {
         const before = board;
         if (before) lastChange = Date.now();
         board = data;
         renderBoard(before);
+        if (!before) tell('opened');
       }
+      tell('news');
     } catch (err) {
       if (request !== boardRequest || err.status === 401) return;
       if (err.status === 404) {
@@ -443,7 +465,7 @@
   document.addEventListener('visibilitychange', () => { if (document.hidden) clearTimeout(boardTimer); else refreshBoard(); });
 
   function renderOnline() {
-    $('#board-online').innerHTML = board.viewers.map(person).filter(Boolean).map(avatar).join('');
+    $('#board-online').innerHTML = board.viewers.map(id => person(id)).filter(Boolean).map(avatar).join('');
   }
 
   /* The logo's bars, filled up to the priority. */
@@ -454,21 +476,43 @@
     return `<span class="priority${p === 'urgent' ? ' urgent' : ''}"><svg viewBox="0 0 16 12" fill="currentColor" aria-hidden="true">${bars}</svg>${PRIORITY[p]}<span class="sr-only"> priority</span></span>`;
   };
   const labelChip = l => `<span class="label ${l.color}">${esc(l.name)}</span>`;
-  const labelsOf = k => board.labels.filter(l => k.labelIds.includes(l.id));
+  const labelsOf = (k, src = board) => src.labels.filter(l => k.labelIds.includes(l.id));
   const ICONS = {
     check: '<path d="M4 12.5l5 5L20 6.5"/>',
     comment: '<path d="M4 5h16v11H10l-4 4v-4H4z"/>',
+    file: '<path d="M19 11.5l-7.2 7.2a4.6 4.6 0 0 1-6.5-6.5l7.8-7.8a3 3 0 0 1 4.3 4.3l-7.7 7.7a1.5 1.5 0 0 1-2.1-2.1l6.9-6.9"/>',
+    moved: '<path d="M4 12h15M13 6l6 6-6 6"/>',
+    repeat: '<path d="M4 11V9a3 3 0 0 1 3-3h12M16 3l3 3-3 3M20 13v2a3 3 0 0 1-3 3H5M8 21l-3-3 3-3"/>',
   };
   const stat = (icon, value, label) => `<span class="stat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[icon]}</svg><span aria-hidden="true">${value}</span><span class="sr-only">${label}</span></span>`;
 
-  function cardHtml(k) {
-    const labels = labelsOf(k);
-    const who = person(k.assigneeId);
+  const waitingDays = since => Math.floor((Date.now() - new Date(since)) / 86400000);
+  const waitingText = (since) => { const d = waitingDays(since); return d ? `Waiting on client, ${plural(d, 'day')}` : 'Waiting on client'; };
+  const fmtMinutes = m => (m < 60 ? `${m}m` : `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ''}`);
+
+  /** Everyone on a card. A dashed ring means they haven't agreed to it yet. */
+  function cardPeople(k, src = board) {
+    const who = person(k.assigneeId, src);
+    const helpers = (k.helperIds || []).map(id => person(id, src)).filter(Boolean);
+    if (!who && !helpers.length) return '';
+    const asked = who && k.assignment === 'asked';
+    return `<span class="avatars">${who ? `<span${asked ? ` class="asked" title="${esc(who.name)} hasn't accepted yet"` : ''}>${avatar(who)}${asked ? '<span class="sr-only">hasn\'t accepted yet</span>' : ''}</span>` : ''}${helpers.slice(0, 3).map(avatar).join('')}</span>`;
+  }
+
+  function cardHtml(k, src = board) {
+    const labels = labelsOf(k, src);
+    const who = cardPeople(k, src);
+    const blocked = openBlockers(k, src).length;
     const facts = [
+      k.waitingSince ? `<span class="badge amber">${waitingText(k.waitingSince)}</span>` : '',
+      blocked ? '<span class="badge red">Blocked</span>' : '',
       k.dueDate ? dueBadge(k.dueDate) : '',
       k.priority ? priorityMark(k.priority) : '',
       k.checkTotal ? stat('check', `${k.checkDone}/${k.checkTotal}`, `${k.checkDone} of ${k.checkTotal} checklist items done`) : '',
       k.commentCount ? stat('comment', k.commentCount, plural(k.commentCount, 'comment')) : '',
+      k.fileCount ? stat('file', k.fileCount, plural(k.fileCount, 'file')) : '',
+      k.moves ? stat('moved', `${k.moves}×`, `due date moved ${plural(k.moves, 'time')}`) : '',
+      k.repeats ? stat('repeat', '', 'repeats') : '',
     ].join('');
     return `
     <li data-id="${k.id}">
@@ -476,7 +520,7 @@
         ${labels.length ? `<span class="kcard-labels">${labels.map(labelChip).join('')}</span>` : ''}
         <span class="kcard-title">${esc(k.title)}</span>
         ${k.description ? `<span class="kcard-text">${esc(k.description)}</span>` : ''}
-        ${facts || who ? `<span class="kcard-foot">${facts}${who ? avatar(who) : ''}</span>` : ''}
+        ${facts || who ? `<span class="kcard-foot">${facts}${who}</span>` : ''}
       </button>
     </li>`;
   }
@@ -498,6 +542,7 @@
     $('#open-archive').hidden = !board.archivedCount;
     $('#open-archive').textContent = `Archive (${board.archivedCount})`;
     renderFilterChoices();
+    $('#board-views').hidden = false;
 
     // Keep scroll positions and keyboard focus across the redraw.
     const wrap = $('#columns');
@@ -511,7 +556,7 @@
           <h2>${esc(c.name)}</h2><span class="count">${c.cards.length}</span>
           ${canEdit() ? `<button type="button" data-edit-column aria-label="Edit column ${esc(c.name)}">⋯</button>` : ''}
         </div>
-        <ul class="card-list">${c.cards.map(cardHtml).join('')}</ul>
+        <ul class="card-list">${c.cards.map(k => cardHtml(k)).join('')}</ul>
         ${canEdit() ? '<button type="button" class="add-card">+ Add card</button>' : ''}
       </section>`).join('')
       + (canEdit() ? '<button type="button" class="add-column">+ Add column</button>'
@@ -521,6 +566,7 @@
     sortables = canEdit() ? $$('.card-list', wrap).map(makeSortable) : [];
     applyFilters();
     syncCardDialog();
+    tell('render');
     if (linkedCard) { openCardFromLink(linkedCard); linkedCard = null; }
 
     // Point out cards that someone else just added or moved.
@@ -581,11 +627,18 @@
     }
   });
 
-  $('#toggle-activity').addEventListener('click', (e) => {
+  $('#toggle-activity').addEventListener('click', () => {
     const panel = $('#board-activity');
     panel.hidden = !panel.hidden;
-    e.currentTarget.setAttribute('aria-expanded', !panel.hidden);
+    $('#toggle-activity').textContent = panel.hidden ? 'Show activity' : 'Hide activity';
+    if (!panel.hidden) panel.scrollIntoView({ block: 'nearest' });
   });
+
+  /* The "More" menu closes once something's chosen, or on a click elsewhere. */
+  const menu = $('#board-menu');
+  menu.addEventListener('click', (e) => { if (e.target.closest('.menu-list > *')) menu.open = false; });
+  menu.addEventListener('keydown', (e) => { if (e.key === 'Escape' && menu.open) { menu.open = false; $('summary', menu).focus(); } });
+  document.addEventListener('click', (e) => { if (!menu.contains(e.target)) menu.open = false; });
   $('#edit-board').addEventListener('click', () => openBoardDialog(board.board));
 
   /* ─── Filters ─────────────────────────────────────────── */
@@ -594,11 +647,11 @@
 
   function resetFilters() {
     filterForm.reset();
-    ['assignee', 'label'].forEach((name) => { filterForm.elements[name].innerHTML = ''; }); // these belong to one board
+    ['assignee', 'label', 'milestone'].forEach((name) => { filterForm.elements[name].innerHTML = ''; }); // these belong to one board
   }
 
   function renderFilterChoices() {
-    const { assignee, label } = filterForm.elements;
+    const { assignee, label, milestone } = filterForm.elements;
     const fill = (el, options) => {
       const html = options.map(([v, name]) => `<option value="${v}">${esc(name)}</option>`).join('');
       if (el.dataset.html === html && el.options.length) return; // don't close a list that's open
@@ -611,22 +664,29 @@
     const others = board.members.filter(m => m.id !== me.id);
     fill(assignee, [['', 'Anyone'], [me.id, 'Me'], ...others.map(m => [m.id, m.name]), ['none', 'No one']]);
     fill(label, [['', 'Any label'], ...board.labels.map(l => [l.id, l.name]), ['none', 'No labels']]);
+    fill(milestone, [['', 'Any milestone'], ...board.milestones.map(m => [m.id, m.name]), ['none', 'No milestone']]);
+    milestone.hidden = !board.milestones.length;
   }
 
   function matcher() {
-    const { text, assignee, label, priority, due } = Object.fromEntries(new FormData(filterForm));
+    const { text = '', assignee, label, priority, due, status, milestone } = Object.fromEntries(new FormData(filterForm));
     const words = text.toLowerCase().split(/\s+/).filter(Boolean);
-    const active = words.length + [assignee, label, priority, due].filter(Boolean).length;
+    const active = words.length + [assignee, label, priority, due, status, milestone].filter(Boolean).length;
     if (!active) return null;
     const is = (choice, value) => !choice || (choice === 'none' ? !value : String(value) === choice);
     return (k) => {
       const all = `${k.title} ${k.description || ''}`.toLowerCase();
       const days = k.dueDate && daysUntil(k.dueDate);
-      return words.every(w => all.includes(w)) && is(assignee, k.assigneeId) && is(priority, k.priority)
+      return words.every(w => all.includes(w)) && (is(assignee, k.assigneeId) || (assignee !== 'none' && k.helperIds.includes(Number(assignee))))
+        && is(priority, k.priority) && is(milestone, k.milestoneId)
+        && (!status || { waiting: k.waitingSince, asked: k.assignment === 'asked', blocked: openBlockers(k).length, moved: k.moves }[status])
         && (!label || (label === 'none' ? !k.labelIds.length : k.labelIds.includes(Number(label))))
         && (!due || { overdue: k.dueDate && days < 0, week: k.dueDate && days >= 0 && days <= 7, none: !k.dueDate }[due]);
     };
   }
+
+  /** Every card that fits the filters, with its column. */
+  const shownCards = () => { const fits = matcher(); return board.columns.flatMap(c => c.cards.filter(k => !fits || fits(k)).map(k => ({ ...k, column: c }))); };
 
   /** Hide cards that don't match. They stay in the list, so dragging still lands in the right place. */
   function applyFilters() {
@@ -643,6 +703,7 @@
     $('#filter-result').textContent = matches ? `${plural(shown, 'card')} found` : '';
     $('#toggle-filters').classList.toggle('on', Boolean(matches));
     $('#toggle-filters').textContent = matches ? 'Filter: on' : 'Filter';
+    tell('filter', Boolean(matches));
   }
   filterForm.addEventListener('input', () => { if (board) applyFilters(); });
   filterForm.addEventListener('reset', () => setTimeout(() => { if (board) applyFilters(); }));
@@ -656,7 +717,8 @@
   /* ─── Card dialog ─────────────────────────────────────── */
   const cardDlg = $('#card-dialog');
   const cardForm = $('#card-form');
-  const cardState = { card: null, columnId: null, labelIds: new Set(), labelsTouched: false };
+  const cardState = { card: null, columnId: null, labelIds: new Set(), labelsTouched: false, helperIds: new Set(), helpersTouched: false };
+  const FIELDS = ['title', 'description', 'dueDate', 'assigneeId', 'priority', 'startDate', 'milestoneId', 'repeats'];
   const findCard = id => board?.columns.flatMap(c => c.cards.map(k => [c, k])).find(([, k]) => k.id === Number(id));
 
   function openCardFromLink(id) {
@@ -674,27 +736,28 @@
 
   function openCardDialog(column, card = null) {
     if (cardDlg.open && cardState.card && cardState.card.id === card?.id) return;
-    Object.assign(cardState, { card, columnId: column.id, labelIds: new Set(card?.labelIds), labelsTouched: false });
+    Object.assign(cardState, { card, columnId: column.id, labelIds: new Set(card?.labelIds), labelsTouched: false, helperIds: new Set(card?.helperIds), helpersTouched: false });
     const f = cardForm.elements;
     cardForm.reset();
     clearErrors(cardForm);
     f.assigneeId.innerHTML = `<option value="">No one</option>${board.members.map(m => `<option value="${m.id}">${esc(m.name)}</option>`).join('')}`;
     f.columnId.innerHTML = board.columns.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('');
     f.columnId.value = column.id;
-    f.title.value = card?.title || '';
-    f.description.value = card?.description || '';
-    f.assigneeId.value = card?.assigneeId || '';
-    f.dueDate.value = card?.dueDate || '';
-    f.priority.value = card?.priority || '';
+    f.milestoneId.innerHTML = `<option value="">None</option>${board.milestones.map(m => `<option value="${m.id}">${esc(m.name)}, ${esc(fmtDay(m.date))}</option>`).join('')}`;
+    FIELDS.forEach((key) => { f[key].value = card?.[key] || ''; });
+    $('#card-more').open = Boolean(card && (card.startDate || card.repeats || card.milestoneId || card.helperIds.length));
     renderCardLabels();
+    renderHelpers();
+    showWhy();
     const readOnly = !canEdit();
-    [f.title, f.description, f.dueDate, f.assigneeId, f.columnId, f.priority].forEach((el) => { el.disabled = readOnly; });
+    [...FIELDS, 'columnId'].map(key => f[key]).forEach((el) => { el.disabled = readOnly; });
     $('button[type=submit]', cardForm).hidden = readOnly;
     $('button[type=submit]', cardForm).textContent = card ? 'Save card' : 'Add card';
     $('#archive-card').hidden = readOnly || !card;
     $('#card-dialog-title').textContent = readOnly ? 'Card' : card ? 'Edit card' : 'New card';
     $('#card-side').hidden = !card;
     cardDlg.classList.toggle('dialog-wide', Boolean(card));
+    tell('card', card);
     if (card) {
       history.replaceState(null, '', `#board/${boardId}/card/${card.id}`);
       currentRoute = `board/${boardId}/card/${card.id}`;
@@ -718,18 +781,48 @@
     const [column, now] = found;
     const old = cardState.card;
     // Show their changes in any field that hasn't been edited here.
-    ['title', 'description', 'dueDate', 'assigneeId', 'priority'].forEach((key) => {
+    FIELDS.forEach((key) => {
       const field = cardForm.elements[key];
       if (field.value === String(old[key] ?? '') && field !== document.activeElement) field.value = now[key] ?? '';
     });
     if (Number(cardForm.elements.columnId.value) === cardState.columnId) cardForm.elements.columnId.value = column.id;
     if (!cardState.labelsTouched) cardState.labelIds = new Set(now.labelIds);
-    const stale = now.updatedAt !== old.updatedAt || now.commentCount !== old.commentCount || now.checkDone !== old.checkDone || now.checkTotal !== old.checkTotal;
+    if (!cardState.helpersTouched) cardState.helperIds = new Set(now.helperIds);
     cardState.columnId = column.id;
     cardState.card = now;
     renderCardLabels();
-    if (stale) loadCardDetails();
+    renderHelpers();
+    showWhy();
+    tell('card', now);
+    loadCardDetails();
   }
+
+  /** Moving a date that was already set asks for a reason. */
+  function showWhy() {
+    const { card } = cardState;
+    const on = canEdit() && card?.dueDate && cardForm.elements.dueDate.value !== card.dueDate;
+    $('#why-row').hidden = !on;
+  }
+  cardForm.elements.dueDate.addEventListener('input', showWhy);
+  cardForm.elements.assigneeId.addEventListener('change', () => renderHelpers());
+
+  function renderHelpers() {
+    const { helperIds } = cardState;
+    const lead = Number(cardForm.elements.assigneeId.value);
+    const focused = document.activeElement?.dataset?.helper;
+    const people = board.members.filter(m => m.id !== lead && (canEdit() || helperIds.has(m.id)));
+    $('#card-helpers').innerHTML = people.map(m => (canEdit()
+      ? `<button type="button" class="label" data-helper="${m.id}" aria-pressed="${helperIds.has(m.id)}">${esc(m.name)}</button>`
+      : `<span class="label">${esc(m.name)}</span>`)).join('') || '<span class="muted small">No one else</span>';
+    if (focused) $(`#card-helpers [data-helper="${focused}"]`)?.focus();
+  }
+  $('#card-helpers').addEventListener('click', (e) => {
+    const id = Number(e.target.closest('[data-helper]')?.dataset.helper);
+    if (!id) return;
+    if (!cardState.helperIds.delete(id)) cardState.helperIds.add(id);
+    cardState.helpersTouched = true;
+    renderHelpers();
+  });
 
   function renderCardLabels() {
     const { labelIds } = cardState;
@@ -753,20 +846,22 @@
   });
 
   onSubmit(cardForm, async (data) => {
-    const { card, columnId, labelIds, labelsTouched } = cardState;
+    const { card, columnId, labelIds, labelsTouched, helperIds, helpersTouched } = cardState;
     if (card) {
       // Send only what was changed here, so nobody else's edit is undone.
       const changes = {};
-      ['title', 'description', 'dueDate', 'assigneeId', 'priority'].forEach((key) => {
+      FIELDS.forEach((key) => {
         if (data[key] !== String(card[key] ?? '')) changes[key] = data[key];
       });
       if (labelsTouched) changes.labelIds = [...labelIds];
+      if (helpersTouched) changes.helperIds = [...helperIds];
+      if (changes.dueDate !== undefined) Object.assign(changes, { dateReason: data.dateReason, dateNote: data.dateNote });
       if (Object.keys(changes).length) await api('PATCH', `cards?id=${card.id}`, changes);
       if (Number(data.columnId) !== columnId) {
         await api('POST', 'move', { cardId: card.id, columnId: data.columnId, position: 100000 });
       }
     } else {
-      await api('POST', 'cards', { ...data, labelIds: [...labelIds] });
+      await api('POST', 'cards', { ...data, labelIds: [...labelIds], helperIds: [...helperIds] });
     }
     cardDlg.close();
     toast(card ? 'Card saved.' : 'Card added.');
@@ -800,8 +895,7 @@
   const commentForm = $('#comment-form');
 
   function showCardTab() {
-    $('#card-comments').hidden = cardTab !== 'comments';
-    $('#card-history').hidden = cardTab !== 'history';
+    ['comments', 'files', 'client', 'time', 'history'].forEach((t) => { $(`#card-${t}`).hidden = cardTab !== t; });
   }
 
   function openCardDetails() {
@@ -862,6 +956,7 @@
         <div><p class="comment-head"><strong>${esc(who.name)}</strong> <span class="muted small">${esc(ago(c.at))}${c.edited ? ', edited' : ''}</span></p>
         <p class="comment-body">${commentBody(c)}</p>${buttons.trim() ? `<p class="comment-tools">${buttons}</p>` : ''}</div></li>`;
     }).join('') || `<li class="muted small">${editable ? 'No comments yet. Start the conversation below.' : 'No comments yet.'}</li>`;
+    tell('details', details);
     $('#card-history').innerHTML = activity.map(timelineRow).join('') || '<li class="muted">Changes to this card will show up here.</li>';
   }
 
@@ -1177,8 +1272,10 @@
   }
 
   function renderTasks() {
+    const needsAnswer = t => !t.helping && !t.done && t.assignment === 'asked' && !t.proposal;
     const late = t => t.dueDate && daysUntil(t.dueDate) < 0;
-    const shown = tasks.filter(t => ({ open: !t.done, overdue: !t.done && late(t), done: t.done }[taskFilter]));
+    const shown = tasks.filter(t => ({ open: !t.done, overdue: !t.done && late(t), done: t.done }[taskFilter]))
+      .sort((a, b) => (taskFilter === 'done' ? 0 : needsAnswer(b) - needsAnswer(a)));
     const none = {
       open: ['Nothing on your plate', 'Cards assigned to you will show up here.'],
       overdue: ['Nothing overdue', 'You\'re all caught up.'],
@@ -1186,13 +1283,13 @@
     }[taskFilter];
     let last;
     $('#task-list').innerHTML = shown.map((t) => {
-      const group = taskFilter === 'done' ? '' : !t.dueDate ? 'No due date' : late(t) ? 'Overdue' : daysUntil(t.dueDate) === 0 ? 'Today' : fmtDay(t.dueDate, true);
+      const group = taskFilter === 'done' ? '' : needsAnswer(t) ? 'Waiting for your answer' : !t.dueDate ? 'No due date' : late(t) ? 'Overdue' : daysUntil(t.dueDate) === 0 ? 'Today' : fmtDay(t.dueDate, true);
       const heading = group && group !== last ? `<h2 class="list-group-title">${esc(group)}</h2>` : '';
       last = group;
       return `${heading}
         <a class="item" href="#board/${t.boardId}/card/${t.id}">
-          <span><span class="item-title">${esc(t.title)}</span><br /><span class="item-sub">${esc(t.boardName)}</span></span>
-          <span class="item-meta">${t.dueDate && !t.done && late(t) ? dueBadge(t.dueDate) : ''}${t.priority && !t.done ? priorityMark(t.priority) : ''}<span class="badge">${esc(t.columnName)}</span></span>
+          <span><span class="item-title">${esc(t.title)}</span><br /><span class="item-sub">${esc(t.boardName)}${needsAnswer(t) && t.askedByName ? `, asked by ${esc(t.askedByName)}` : ''}</span></span>
+          <span class="item-meta">${t.helping ? '<span class="badge">Helping</span>' : ''}${needsAnswer(t) && t.dueDate && !late(t) ? dueBadge(t.dueDate) : ''}${t.proposal && !t.done ? '<span class="badge">New date suggested</span>' : ''}${t.dueDate && !t.done && late(t) ? dueBadge(t.dueDate) : ''}${t.priority && !t.done ? priorityMark(t.priority) : ''}<span class="badge">${esc(t.columnName)}</span></span>
         </a>`;
     }).join('') || empty(...none);
   }
@@ -1222,8 +1319,8 @@
     if (currentRoute === 'inbox') await loadInbox();
     else {
       try {
-        const { unread } = await api('GET', 'inbox?count');
-        if (me) setUnread(unread);
+        const { unread, timer } = await api('GET', 'inbox?count');
+        if (me) { setUnread(unread); tell('timer', timer); }
       } catch { /* try again in a minute */ }
     }
     clearTimeout(inboxTimer);
@@ -1235,17 +1332,26 @@
     const card = `<strong>${esc(n.cardTitle)}</strong>`;
     if (n.kind === 'mention') return `mentioned you on ${card}`;
     if (n.kind === 'comment') return `commented on ${card}`;
-    if (n.kind === 'assigned') return `assigned ${card} to you`;
+    if (n.kind === 'assigned') return `asked you to take on ${card}`;
+    if (n.kind === 'helper') return `added you to ${card}`;
+    if (n.kind === 'accepted') return `agreed to do ${card}`;
+    if (n.kind === 'suggested') return `suggested ${esc(fmtDay(n.meta.date))} for ${card}`;
+    if (n.kind === 'declined') return `declined ${card}`;
+    if (n.kind === 'answered') return { approved: `approved ${card}`, changes: `asked for changes to ${card}` }[n.meta.decision] || `replied about ${card}`;
+    if (n.kind === 'unblocked') return `finished what ${card} was waiting for`;
+    if (n.kind === 'rule') return `changed ${card}, which ${esc(n.meta.why)}`;
+    if (n.kind === 'form') return `sent in ${card}`;
     if (n.kind === 'due') return n.meta.to ? `moved the due date of ${card} to ${esc(fmtDay(n.meta.to))}` : `removed the due date from ${card}`;
     return `added you to <strong>${esc(n.boardName)}</strong>`;
   }
 
   function renderInbox() {
     const shown = inbox.filter(n => inboxFilter === 'all' || n.unread);
+    const extra = n => n.excerpt || n.meta.answer || n.meta.note;
     $('#inbox-list').innerHTML = shown.map(n => `
       <a class="item inbox-item${n.unread ? ' unread' : ''}" data-id="${n.id}" href="#board/${n.boardId}${n.cardId ? `/card/${n.cardId}` : ''}">
         ${avatar({ id: n.userId, name: n.userName })}
-        <span><strong>${esc(n.userName)}</strong> ${inboxText(n)}${n.excerpt ? `<br /><span class="item-sub inbox-excerpt">${esc(n.excerpt)}</span>` : ''}</span>
+        <span><strong>${esc(n.userName)}</strong> ${inboxText(n)}${extra(n) ? `<br /><span class="item-sub inbox-excerpt">${esc(extra(n))}</span>` : ''}</span>
         <span class="item-meta">${n.kind === 'board' ? '' : `<span>${esc(n.boardName)}</span>`}<span>${esc(ago(n.at))}</span>${n.unread ? '<span class="sr-only">Unread</span>' : ''}</span>
       </a>`).join('') || (inboxFilter === 'unread'
       ? empty('You\'re all caught up', 'New mentions, comments and assignments will show up here.')
@@ -1352,6 +1458,7 @@
     ['#profile-form', '#password-form', '#delete-form'].forEach((s) => { $(s).reset(); clearErrors($(s)); });
     $('#profile-form').elements.name.value = me.name;
     $('#profile-form').elements.email.value = me.email;
+    tell('settings');
   }
 
   onSubmit($('#profile-form'), async (data) => {
@@ -1372,8 +1479,23 @@
     location.href = '/';
   });
 
+  /* ─── For the other dashboard files ───────────────────── */
+  window.OB = {
+    $, $$, esc, plural, api, toast, onSubmit, clearErrors, showErrors, confirmFirst, segmented,
+    avatar, person, fmtDay, daysUntil, localDay, dueBadge, ago, empty, priorityMark, labelChip, labelsOf, fmtMinutes, cardHtml, cardPeople,
+    canEdit, allCards, doneIds, openBlockers, shownCards, applyFilters, filterForm, waitingText, OUTSIDER,
+    refreshBoard, detailsChanged, openCardFromLink, renderBoard, cardDlg, cardForm, cardState,
+    watch: w => watchers.push(w),
+    pause: (on) => { paused = on; },
+    openCard: (id) => { const [column, k] = allCards().some(x => x.id === id) ? board.columns.flatMap(c => c.cards.map(x => [c, x])).find(([, x]) => x.id === id) : []; if (k) openCardDialog(column, k); },
+    newCard: (values) => { openCardDialog(board.columns[0]); Object.entries(values).forEach(([name, v]) => { cardForm.elements[name].value = v; }); },
+    get me() { return me; },
+    get board() { return board; },
+    get boardId() { return boardId; },
+  };
+
   /* ─── Start ───────────────────────────────────────────── */
-  (async () => {
+  document.addEventListener('DOMContentLoaded', async () => {
     const path = location.pathname.replace(/\/$/, '');
     if (path === '/reset-password') {
       resetToken = location.hash.slice(1);
@@ -1390,5 +1512,5 @@
     } catch (err) {
       showAuth(path === '/signup' ? 'signup' : 'login', err.message);
     }
-  })();
+  });
 })();

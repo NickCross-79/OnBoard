@@ -1,8 +1,13 @@
 /* Demo people and boards for local development. */
 
 import { register } from '../lib/auth.js';
-import { createBoard, createColumn, createCard, addMember } from '../lib/boards.js';
+import { getDb } from '../lib/db.js';
+import { createBoard, createColumn, createCard, addMember, updateCard, liveCard } from '../lib/boards.js';
 import { addComment, addItem, createLabel, updateItem } from '../lib/cards.js';
+import { answerAssignment } from '../lib/promises.js';
+import { askClient } from '../lib/requests.js';
+import { createMilestone, setBlock } from '../lib/plan.js';
+import { addTime } from '../lib/connect.js';
 
 export const DEMO_PASSWORD = 'password';
 
@@ -31,7 +36,7 @@ export async function addDemoData() {
         })).id;
       }
     }
-    return ids;
+    return Object.assign(ids, { boardId });
   }
 
   const launch = await board('alice', 'Product Launch', 'Everything needed to ship v1.0 to the public.',
@@ -55,4 +60,29 @@ export async function addDemoData() {
   await addComment(people.carol, { cardId: pricing, body: '@Alice Nguyen the comparison table reads well. Can we shorten the first line?' });
   await addComment(people.alice, { cardId: pricing, body: 'Good call, I\'ll trim it today.' });
   await addComment(people.ben, { cardId: launch['Fix signup flow bug'], body: 'Found it. The email check rejects the + sign. @Alice Nguyen can you review?' });
+
+  // Plans, promises and a client who hasn't replied.
+  const { alice, ben, carol } = people;
+  const [blog, bug, landing] = ['Write launch blog post', 'Fix signup flow bug', 'Landing page redesign'].map(title => launch[title]);
+  const { id: milestoneId } = await createMilestone(alice, { boardId: launch.boardId, name: 'Launch day', date: day(12) });
+  for (const [id, start] of [[blog, 2], [pricing, -1], [landing, -6], [launch['Prepare press kit'], 3]]) await updateCard(alice, id, { startDate: day(start), milestoneId });
+  await setBlock(alice, { cardId: blog, blockerId: pricing });
+  await setBlock(alice, { cardId: launch['Prepare press kit'], blockerId: landing });
+  await updateCard(alice, landing, { dueDate: day(1), dateReason: 'client', dateNote: 'No sign-off on the photos yet' });
+  await updateCard(alice, landing, { dueDate: day(3), dateReason: 'client' });
+  await updateCard(carol, landing, { dueDate: day(-1), dateReason: 'priority', helperIds: [ben.id] });
+  await answerAssignment(ben, { cardId: bug, answer: 'accept' });
+  await answerAssignment(carol, { cardId: landing, answer: 'accept' });
+  await answerAssignment(carol, { cardId: blog, answer: 'suggest', date: day(6), note: 'I need the final prices first.' });
+  await askClient(carol, { cardId: landing, kind: 'approval', clientName: 'Priya at Northside', message: 'Are you happy with these photos for the homepage?' }, liveCard);
+  await addTime(carol, { cardId: landing, hours: 3, minutes: 30, note: 'Second round of layouts' });
+  await addTime(ben, { cardId: bug, minutes: 45 });
+
+  // A few weeks of finished work, so there's a pace to forecast from.
+  const db = await getDb();
+  await db.query('UPDATE onboard_requests SET created_at = now() - interval \'3 days\'');
+  await db.query(
+    `INSERT INTO cards (column_id, title, position, created_at, updated_at, done_at, archived_at)
+     SELECT c.id, 'Earlier work ' || n, 100 + n, (now() AT TIME ZONE 'utc') - interval '40 days', now() AT TIME ZONE 'utc', now() - make_interval(days => 2 + n * n / 8), now()
+     FROM columns c, generate_series(1, 16) n WHERE c.board_id = $1 AND c.name = 'Done'`, [launch.boardId]);
 }

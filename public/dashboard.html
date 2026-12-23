@@ -72,6 +72,7 @@
         <a href="#activity" data-view="activity">Activity</a>
         <a href="#settings" data-view="settings">Settings</a>
       </nav>
+      <div id="timer-chip"></div>
       <div class="topbar-actions">
         <button type="button" class="search-btn" id="open-search" aria-label="Search" aria-keyshortcuts="/">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M16.5 16.5 21 21"/></svg><span>Search</span><kbd>/</kbd>
@@ -93,7 +94,11 @@
             <h1>Boards</h1>
             <p class="muted">Every board you own or have been added to.</p>
           </div>
-          <button type="button" class="btn btn-primary" id="new-board">+ New board</button>
+          <div class="head-actions">
+            <button type="button" class="btn btn-ghost" id="import-board">Import from Trello</button>
+            <button type="button" class="btn btn-primary" id="new-board">+ New board</button>
+          </div>
+          <input type="file" id="import-file" accept=".json,application/json" hidden />
         </div>
         <div class="segmented" id="board-filter" role="group" aria-label="Filter boards">
           <button type="button" data-filter="all">All</button>
@@ -114,13 +119,33 @@
           <div class="head-actions">
             <div class="online" id="board-online" role="group" aria-label="People viewing this board now"></div>
             <button type="button" class="btn btn-ghost" id="toggle-filters" aria-expanded="false" aria-controls="board-filters">Filter</button>
-            <button type="button" class="btn btn-ghost" id="toggle-activity" aria-expanded="false" aria-controls="board-activity">Activity</button>
+            <button type="button" class="btn btn-ghost" id="open-rewind">Rewind</button>
             <button type="button" class="btn btn-ghost" id="open-members">Members</button>
-            <button type="button" class="btn btn-ghost" id="open-archive">Archive</button>
-            <button type="button" class="btn btn-ghost" id="edit-board">Edit board</button>
+            <details class="menu" id="board-menu">
+              <summary class="btn btn-ghost">More</summary>
+              <div class="menu-list">
+                <button type="button" id="toggle-activity">Show activity</button>
+                <button type="button" id="open-present">Present this board</button>
+                <button type="button" id="open-milestones">Milestones</button>
+                <button type="button" id="open-rules" data-editors>Automations</button>
+                <button type="button" id="open-form" data-editors>Intake form</button>
+                <a id="export-board" download>Export spreadsheet</a>
+                <button type="button" id="open-archive">Archive</button>
+                <button type="button" id="edit-board">Edit board</button>
+              </div>
+            </details>
           </div>
         </div>
+        <div id="presenting-bar"></div>
+        <div id="missed-bar"></div>
         <p class="notice" id="board-offline" role="status" hidden>Connection lost. Trying to reconnect…</p>
+        <div class="segmented" id="board-views" role="group" aria-label="Show this board as" hidden>
+          <button type="button" data-filter="board">Board</button>
+          <button type="button" data-filter="list">List</button>
+          <button type="button" data-filter="calendar">Calendar</button>
+          <button type="button" data-filter="timeline">Timeline</button>
+          <button type="button" data-filter="insight">Insight</button>
+        </div>
         <form class="filters" id="board-filters" role="search" aria-label="Filter cards" hidden>
           <input type="search" name="text" placeholder="Words in the card" aria-label="Words in the card" />
           <select name="assignee" aria-label="Assigned to"></select>
@@ -131,11 +156,21 @@
           <select name="due" aria-label="Due date">
             <option value="">Any due date</option><option value="overdue">Overdue</option><option value="week">Due in 7 days</option><option value="none">No due date</option>
           </select>
+          <select name="status" aria-label="Status">
+            <option value="">Any status</option><option value="waiting">Waiting on client</option><option value="asked">Not accepted yet</option><option value="blocked">Blocked</option><option value="moved">Due date moved</option>
+          </select>
+          <select name="milestone" aria-label="Milestone"></select>
           <button type="reset" class="btn btn-ghost" id="clear-filters" hidden>Clear filters</button>
+          <button type="button" class="btn btn-ghost" id="save-view" hidden>Save this view</button>
+          <div class="saved-views" id="saved-views" role="group" aria-label="Your saved views"></div>
           <p class="muted small" id="filter-result" role="status"></p>
         </form>
         <div class="board-wrap">
-          <div class="columns" id="columns"></div>
+          <div class="board-main">
+            <div id="rewind-bar"></div>
+            <div class="columns" id="columns"></div>
+            <div id="alt-view" hidden></div>
+          </div>
           <aside class="card board-activity" id="board-activity" hidden>
             <h3>Activity</h3>
             <ul class="timeline" id="board-timeline"></ul>
@@ -227,6 +262,21 @@
           </form>
         </div>
         <div class="card settings-card">
+          <h2>Emails</h2>
+          <p class="muted small" id="email-off" hidden>Emails aren't set up on this site yet, so nothing will be sent.</p>
+          <form id="email-form" class="form" novalidate>
+            <label class="check"><input type="checkbox" name="emailAlerts" /> Email me about new things in my inbox, at most every half hour</label>
+            <label class="check"><input type="checkbox" name="emailDaily" /> Send me a morning summary of what's due</label>
+            <p class="error" data-form-error role="alert" hidden></p>
+            <button type="submit" class="btn btn-primary">Save emails</button>
+          </form>
+        </div>
+        <div class="card settings-card">
+          <h2>Calendar</h2>
+          <p class="muted small">See your due dates and milestones in Google Calendar, Apple Calendar or Outlook. Anyone with the address can see them, so keep it private.</p>
+          <div class="form" id="calendar-box"></div>
+        </div>
+        <div class="card settings-card">
           <h2>Delete account</h2>
           <p class="muted small">This permanently deletes your account and every board you own, including for the people you share them with.</p>
           <form id="delete-form" class="form" novalidate>
@@ -246,7 +296,14 @@
     <form id="board-form" class="form" novalidate>
       <label>Name<input type="text" name="name" maxlength="120" required /></label>
       <label><span>Description <span class="hint">(optional)</span></span><textarea name="description" rows="3" maxlength="500"></textarea></label>
-      <label class="check" id="starter-row"><input type="checkbox" name="starterColumns" checked /> Start with To do, Doing and Done columns</label>
+      <label id="starter-row">Start with
+        <select name="start">
+          <option value="blank">To do, Doing and Done</option>
+          <optgroup label="Templates"><option value="website">Website project</option><option value="event">Event</option><option value="content">Content calendar</option><option value="bugs">Bug tracker</option></optgroup>
+          <optgroup label="A copy of" id="copy-choices"></optgroup>
+          <option value="empty">Nothing</option>
+        </select>
+      </label>
       <p class="error" data-form-error role="alert" hidden></p>
       <div class="dialog-actions">
         <button type="submit" class="btn btn-primary">Create board</button>
@@ -260,6 +317,7 @@
     <h2 id="card-dialog-title">New card</h2>
     <div class="card-cols">
       <div>
+        <div id="promise-box"></div>
         <form id="card-form" class="form" novalidate>
           <label>Title<input type="text" name="title" maxlength="160" required /></label>
           <label>Description<textarea name="description" rows="4" maxlength="2000"></textarea></label>
@@ -271,10 +329,32 @@
               <option value="">None</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option><option value="urgent">Urgent</option>
             </select></label>
           </div>
+          <div class="why" id="why-row" hidden>
+            <label>Why is the date moving?<select name="dateReason">
+              <option value="">No reason given</option><option value="client">Waiting on client</option><option value="estimate">Took longer than expected</option><option value="priority">Priorities changed</option><option value="people">Someone was away</option><option value="blocked">Held up by other work</option><option value="other">Another reason</option>
+            </select></label>
+            <label><span>Note <span class="hint">(optional)</span></span><input type="text" name="dateNote" maxlength="300" autocomplete="off" /></label>
+          </div>
+          <div id="date-history"></div>
           <fieldset class="labels-field">
             <legend>Labels</legend>
             <div class="label-picks" id="card-labels"></div>
           </fieldset>
+          <div id="card-blocks"></div>
+          <details class="more" id="card-more">
+            <summary>Start date, repeat, milestone, helpers</summary>
+            <div class="row">
+              <label>Start date<input type="date" name="startDate" /></label>
+              <label>Repeats<select name="repeats">
+                <option value="">Never</option><option value="daily">Every day</option><option value="weekdays">Every weekday</option><option value="weekly">Every week</option><option value="biweekly">Every two weeks</option><option value="monthly">Every month</option>
+              </select></label>
+              <label class="wide">Milestone<select name="milestoneId"></select></label>
+            </div>
+            <fieldset class="labels-field">
+              <legend>Also helping</legend>
+              <div class="label-picks" id="card-helpers"></div>
+            </fieldset>
+          </details>
           <p class="error" data-form-error role="alert" hidden></p>
           <div class="dialog-actions">
             <button type="submit" class="btn btn-primary">Save card</button>
@@ -296,6 +376,9 @@
         <section>
           <div class="segmented" id="card-tabs" role="group" aria-label="Show">
             <button type="button" data-filter="comments">Comments</button>
+            <button type="button" data-filter="files">Files</button>
+            <button type="button" data-filter="client">Client</button>
+            <button type="button" data-filter="time">Time</button>
             <button type="button" data-filter="history">History</button>
           </div>
           <div id="card-comments">
@@ -311,6 +394,29 @@
                 <button type="button" class="btn btn-ghost" id="cancel-edit" hidden>Cancel</button>
               </div>
             </form>
+          </div>
+          <div id="card-files" hidden>
+            <ul class="files" id="file-list"></ul>
+            <p class="error" id="file-error" role="alert" hidden></p>
+            <button type="button" class="btn btn-ghost" id="add-file">Attach files</button>
+            <input type="file" id="file-input" multiple hidden />
+            <p class="muted small" id="file-hint">Up to 4 MB each.</p>
+          </div>
+          <div id="card-client" hidden>
+            <ul class="requests" id="request-list"></ul>
+            <button type="button" class="btn btn-ghost" id="ask-client">Ask a client</button>
+          </div>
+          <div id="card-time" hidden>
+            <p id="time-total"></p>
+            <div id="timer-row"></div>
+            <form id="time-form" class="inline-form" novalidate>
+              <input type="number" name="hours" min="0" max="24" placeholder="Hours" aria-label="Hours" inputmode="numeric" />
+              <input type="number" name="minutes" min="0" max="59" placeholder="Minutes" aria-label="Minutes" inputmode="numeric" />
+              <input type="text" name="note" maxlength="200" placeholder="Note" aria-label="Note" autocomplete="off" />
+              <button type="submit" class="btn btn-ghost">Add time</button>
+              <p class="error" data-form-error role="alert" hidden></p>
+            </form>
+            <ul class="files" id="time-list"></ul>
           </div>
           <ul class="timeline" id="card-history" hidden></ul>
         </section>
@@ -377,6 +483,103 @@
     <button type="button" class="link-danger" id="leave-board" hidden>Leave this board</button>
   </dialog>
 
+  <dialog id="ask-dialog" class="dialog" aria-labelledby="ask-title">
+    <form method="dialog" class="dialog-close"><button aria-label="Close">×</button></form>
+    <h2 id="ask-title">Ask a client</h2>
+    <form id="ask-form" class="form" novalidate>
+      <p class="muted">They get a private link and can reply without an account. The card counts the days until they do.</p>
+      <label>What do you need?<select name="kind">
+        <option value="question">An answer</option><option value="approval">Their approval</option><option value="files">Files from them</option>
+      </select></label>
+      <label>Message<textarea name="message" rows="4" maxlength="2000" required></textarea></label>
+      <div class="row">
+        <label>Their name<input type="text" name="clientName" maxlength="100" autocomplete="off" required /></label>
+        <label><span>Their email <span class="hint">(optional)</span></span><input type="email" name="clientEmail" maxlength="254" autocomplete="off" /></label>
+      </div>
+      <label class="check"><input type="checkbox" name="shareFiles" /> Let them see the files on this card</label>
+      <p class="error" data-form-error role="alert" hidden></p>
+      <button type="submit" class="btn btn-primary">Create link</button>
+    </form>
+    <div id="ask-done" class="form" hidden></div>
+  </dialog>
+
+  <dialog id="reason-dialog" class="dialog dialog-small" aria-labelledby="reason-title">
+    <form method="dialog" class="dialog-close"><button aria-label="Close">×</button></form>
+    <h2 id="reason-title">Why is the date moving?</h2>
+    <form id="reason-form" class="form" novalidate>
+      <p class="muted" id="reason-text"></p>
+      <label>Reason<select name="dateReason"></select></label>
+      <label><span>Note <span class="hint">(optional)</span></span><input type="text" name="dateNote" maxlength="300" autocomplete="off" /></label>
+      <p class="error" data-form-error role="alert" hidden></p>
+      <button type="submit" class="btn btn-primary">Move the date</button>
+    </form>
+  </dialog>
+
+  <dialog id="milestones-dialog" class="dialog" aria-labelledby="milestones-title">
+    <form method="dialog" class="dialog-close"><button aria-label="Close">×</button></form>
+    <h2 id="milestones-title">Milestones</h2>
+    <ul class="label-list" id="milestone-list"></ul>
+    <form id="milestone-form" class="form" novalidate>
+      <h3 id="milestone-form-title">Add a milestone</h3>
+      <div class="row">
+        <label>Name<input type="text" name="name" maxlength="80" autocomplete="off" /></label>
+        <label>Date<input type="date" name="date" /></label>
+      </div>
+      <p class="error" data-form-error role="alert" hidden></p>
+      <div class="comment-actions">
+        <button type="submit" class="btn btn-primary">Add milestone</button>
+        <button type="button" class="btn btn-ghost" id="cancel-milestone" hidden>Cancel</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="rules-dialog" class="dialog" aria-labelledby="rules-title">
+    <form method="dialog" class="dialog-close"><button aria-label="Close">×</button></form>
+    <h2 id="rules-title">Automations</h2>
+    <ul class="label-list" id="rule-list"></ul>
+    <form id="rule-form" class="form" novalidate>
+      <h3>Add an automation</h3>
+      <div class="row">
+        <label>When<select name="event">
+          <option value="moved">a card is moved to</option><option value="created">a card is added to</option><option value="checked">a checklist is finished</option><option value="answered">a client replies</option>
+        </select></label>
+        <label id="rule-column">Column<select name="columnId"></select></label>
+        <label>Then<select name="action">
+          <option value="notify">tell</option><option value="assign">ask someone to take it</option><option value="move">move it to</option><option value="label">add the label</option><option value="priority">set the priority to</option><option value="archive">archive it</option>
+        </select></label>
+        <label id="rule-target"><span id="rule-target-name"></span><select name="target"></select></label>
+      </div>
+      <p class="error" data-form-error role="alert" hidden></p>
+      <button type="submit" class="btn btn-primary">Add automation</button>
+    </form>
+  </dialog>
+
+  <dialog id="form-dialog" class="dialog" aria-labelledby="form-dialog-title">
+    <form method="dialog" class="dialog-close"><button aria-label="Close">×</button></form>
+    <h2 id="form-dialog-title">Intake form</h2>
+    <form id="intake-form" class="form" novalidate>
+      <p class="muted">A public page where anyone can send you work. Each message becomes a card.</p>
+      <label>Title<input type="text" name="title" maxlength="120" required /></label>
+      <label><span>Introduction <span class="hint">(optional)</span></span><textarea name="intro" rows="3" maxlength="500"></textarea></label>
+      <label>Add new cards to<select name="columnId"></select></label>
+      <label class="check"><input type="checkbox" name="open" /> The form is open</label>
+      <div id="form-link"></div>
+      <p class="error" data-form-error role="alert" hidden></p>
+      <button type="submit" class="btn btn-primary">Save form</button>
+    </form>
+  </dialog>
+
+  <dialog id="view-dialog" class="dialog dialog-small" aria-labelledby="view-title">
+    <form method="dialog" class="dialog-close"><button aria-label="Close">×</button></form>
+    <h2 id="view-title">Save this view</h2>
+    <form id="view-form" class="form" novalidate>
+      <label>Name<input type="text" name="name" maxlength="60" autocomplete="off" required /></label>
+      <p class="muted small">Only you will see it.</p>
+      <p class="error" data-form-error role="alert" hidden></p>
+      <button type="submit" class="btn btn-primary">Save view</button>
+    </form>
+  </dialog>
+
   <dialog id="confirm-dialog" class="dialog dialog-small" aria-labelledby="confirm-title">
     <h2 id="confirm-title"></h2>
     <p class="muted" id="confirm-text"></p>
@@ -390,5 +593,9 @@
 
   <script src="/vendor/sortable.min.js"></script>
   <script src="/dashboard/dashboard.js"></script>
+  <script src="/dashboard/card.js"></script>
+  <script src="/dashboard/views.js"></script>
+  <script src="/dashboard/insight.js"></script>
+  <script src="/dashboard/tools.js"></script>
 </body>
 </html>

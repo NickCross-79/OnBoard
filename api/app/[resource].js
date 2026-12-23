@@ -202,7 +202,7 @@ const secured = {
   'PATCH prefs': async (user, request) => json(await savePrefs(user, await readJson(request))),
   'GET tasks': async user => json({ tasks: await boards.myTasks(user) }),
   'GET search': async (user, request, query) => json(await inbox.search(user, query.get('q'))),
-  'GET inbox': async (user, request, query) => json(query.has('count') ? { unread: await inbox.unreadCount(user) } : await inbox.listInbox(user)),
+  'GET inbox': async (user, request, query) => json(query.has('count') ? { unread: await inbox.unreadCount(user), timer: await connect.myTimer(user) } : await inbox.listInbox(user)),
   'POST inbox': async (user, request) => json({ unread: await inbox.markRead(user, await readJson(request)) }),
   'GET activity': async user => json({ activity: await boards.recentActivity(user) }),
 };
