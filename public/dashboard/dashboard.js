@@ -40,13 +40,18 @@
 
   /* ─── Small helpers ───────────────────────────────────── */
   let toastTimer;
-  function toast(msg, isError = false) {
+  /** `action` is an optional button: { label, run }. */
+  function toast(msg, isError = false, action = null) {
     const el = $('#toast');
-    el.textContent = msg;
+    const btn = $('button', el);
+    $('span', el).textContent = msg;
+    btn.hidden = !action;
+    btn.textContent = action?.label || '';
+    btn.onclick = () => { el.hidden = true; action.run(); };
     el.classList.toggle('error', isError);
     el.hidden = false;
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => { el.hidden = true; }, isError ? 6000 : 3000);
+    toastTimer = setTimeout(() => { el.hidden = true; }, isError || action ? 7000 : 3000);
   }
 
   /** Submit handler: disables the button, marks bad fields, shows the error. */
@@ -110,12 +115,14 @@
       const value = e.target.dataset.filter;
       if (value) { pick(value); onChange(value); }
     });
+    return pick;
   }
 
   /* ─── People and dates ────────────────────────────────── */
   const COLORS = ['#0369a1', '#7c3aed', '#b45309', '#047857', '#b91c1c', '#be185d', '#0f766e', '#4338ca'];
   const initials = name => name.split(' ').filter(Boolean).slice(0, 2).map(p => [...p][0].toUpperCase()).join('');
   const avatar = p => `<span class="avatar" style="background:${COLORS[p.id % COLORS.length]}" title="${esc(p.name)}" role="img" aria-label="${esc(p.name)}">${esc(initials(p.name))}</span>`;
+  const FORMER = { id: 0, name: 'Former member' }; // comments outlive accounts
   const ROLE = { owner: 'Owner', editor: 'Editor', viewer: 'Viewer' };
   const roleBadge = role => `<span class="badge${role === 'owner' ? ' blue' : ''}">${ROLE[role] || ''}</span>`;
 
@@ -204,7 +211,7 @@
     e.preventDefault();
     const mode = go.dataset.go || 'forgot';
     // Keep the board link someone arrived with, so they land there after logging in.
-    if (go.dataset.go) history.replaceState(null, '', `/${mode}${/^#(board|tasks|team|activity|settings)/.test(location.hash) ? location.hash : ''}`);
+    if (go.dataset.go) history.replaceState(null, '', `/${mode}${/^#(board|tasks|inbox|team|activity|settings)/.test(location.hash) ? location.hash : ''}`);
     showAuth(mode);
   });
 
@@ -218,9 +225,13 @@
   function signedOut() {
     me = null;
     stopBoard();
+    setUnread(0);
+    $('#comment-form').reset();
+    $('#search-input').value = '';
     rememberSignedIn(false);
     // Don't leave one person's data on the page for the next.
-    ['#board-list', '#task-list', '#team-list', '#all-activity', '#columns', '#board-timeline'].forEach((s) => { $(s).innerHTML = ''; });
+    ['#board-list', '#task-list', '#inbox-list', '#team-list', '#all-activity', '#columns', '#board-timeline',
+      '#checklist', '#comment-list', '#card-history', '#archive-list', '#label-list', '#search-results'].forEach((s) => { $(s).innerHTML = ''; });
   }
 
   $('#logout').addEventListener('click', async () => {
@@ -236,7 +247,7 @@
      ROUTING
      ═══════════════════════════════════════════════════════ */
   const loaders = {
-    boards: loadBoards, board: openBoard, tasks: loadTasks, team: loadTeam, activity: loadActivity, settings: loadSettings,
+    boards: loadBoards, board: null, tasks: loadTasks, inbox: loadInbox, team: loadTeam, activity: loadActivity, settings: loadSettings,
   };
   let currentRoute = '';
 
@@ -244,8 +255,13 @@
     if (!me) return;
     const hash = location.hash.slice(1) || 'boards';
     if (hash === currentRoute) return;
+    const [name, arg, , cardId] = hash.split('/'); // board/5/card/12
+    if (name === 'board' && boardId === arg && !$('[data-view=board].view').hidden) { // already here
+      currentRoute = hash;
+      if (cardId) openCardFromLink(cardId); else cardDlg.close();
+      return;
+    }
     currentRoute = hash;
-    const [name, arg] = hash.split('/');
     const view = Object.hasOwn(loaders, name) ? name : 'boards';
     stopBoard();
     $$('dialog[open]').forEach(d => d.close());
@@ -256,9 +272,10 @@
       if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
     });
     $('#app').classList.toggle('wide', view === 'board');
-    document.title = `${view === 'board' ? 'Board' : $(`.tabs [data-view=${view}]`).textContent} | OnBoard`;
+    document.title = `${view === 'board' ? 'Board' : $(`.tabs [data-view=${view}]`).firstChild.textContent} | OnBoard`;
     window.scrollTo(0, 0);
-    loaders[view](arg);
+    if (view === 'board') openBoard(arg, cardId);
+    else { loaders[view](); checkInbox(); }
   }
   window.addEventListener('hashchange', route);
 
@@ -352,6 +369,7 @@
   let dragging = false;
   let lastChange = 0;
   let sortables = [];
+  let linkedCard = null;   // a card to open once the board has loaded
 
   const canEdit = () => board && board.board.role !== 'viewer';
   const person = id => board.members.find(m => m.id === id);
@@ -366,7 +384,10 @@
     sortables = [];
   }
 
-  function openBoard(id) {
+  function openBoard(id, cardId) {
+    if (id !== filteredBoard) resetFilters();
+    filteredBoard = id;
+    linkedCard = cardId || null;
     boardId = id;
     lastChange = Date.now();
     $('#board-name').textContent = '';
@@ -395,6 +416,7 @@
       // Don't redraw under someone's cursor, or over a move that's still saving.
       if (request !== boardRequest || dragging || saving) return;
       $('#board-offline').hidden = true;
+      setUnread(data.unread);
       if (data.unchanged) {
         board.viewers = data.viewers;
         renderOnline();
@@ -424,14 +446,40 @@
     $('#board-online').innerHTML = board.viewers.map(person).filter(Boolean).map(avatar).join('');
   }
 
-  const cardHtml = k => `
+  /* The logo's bars, filled up to the priority. */
+  const PRIORITY = { low: 'Low', medium: 'Medium', high: 'High', urgent: 'Urgent' };
+  const priorityMark = (p) => {
+    const level = { low: 1, medium: 2, high: 3, urgent: 3 }[p];
+    const bars = [[0, 8], [6, 4], [12, 0]].map(([x, y], i) => `<rect x="${x}" y="${y}" width="4" height="${12 - y}"${i < level ? '' : ' opacity=".25"'}/>`).join('');
+    return `<span class="priority${p === 'urgent' ? ' urgent' : ''}"><svg viewBox="0 0 16 12" fill="currentColor" aria-hidden="true">${bars}</svg>${PRIORITY[p]}<span class="sr-only"> priority</span></span>`;
+  };
+  const labelChip = l => `<span class="label ${l.color}">${esc(l.name)}</span>`;
+  const labelsOf = k => board.labels.filter(l => k.labelIds.includes(l.id));
+  const ICONS = {
+    check: '<path d="M4 12.5l5 5L20 6.5"/>',
+    comment: '<path d="M4 5h16v11H10l-4 4v-4H4z"/>',
+  };
+  const stat = (icon, value, label) => `<span class="stat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[icon]}</svg><span aria-hidden="true">${value}</span><span class="sr-only">${label}</span></span>`;
+
+  function cardHtml(k) {
+    const labels = labelsOf(k);
+    const who = person(k.assigneeId);
+    const facts = [
+      k.dueDate ? dueBadge(k.dueDate) : '',
+      k.priority ? priorityMark(k.priority) : '',
+      k.checkTotal ? stat('check', `${k.checkDone}/${k.checkTotal}`, `${k.checkDone} of ${k.checkTotal} checklist items done`) : '',
+      k.commentCount ? stat('comment', k.commentCount, plural(k.commentCount, 'comment')) : '',
+    ].join('');
+    return `
     <li data-id="${k.id}">
       <button type="button" class="kcard">
+        ${labels.length ? `<span class="kcard-labels">${labels.map(labelChip).join('')}</span>` : ''}
         <span class="kcard-title">${esc(k.title)}</span>
         ${k.description ? `<span class="kcard-text">${esc(k.description)}</span>` : ''}
-        ${k.dueDate || k.assigneeId ? `<span class="kcard-foot">${k.dueDate ? dueBadge(k.dueDate) : ''}${person(k.assigneeId) ? avatar(person(k.assigneeId)) : ''}</span>` : ''}
+        ${facts || who ? `<span class="kcard-foot">${facts}${who ? avatar(who) : ''}</span>` : ''}
       </button>
     </li>`;
+  }
 
   function renderBoard(before) {
     const { board: b, columns, activity, members } = board;
@@ -446,6 +494,10 @@
     renderOnline();
     $('#board-timeline').innerHTML = activity.map(timelineRow).join('') || '<li class="muted">Changes to this board will show up here.</li>';
     if ($('#members-dialog').open) renderMembers();
+    if ($('#labels-dialog').open) renderLabelList();
+    $('#open-archive').hidden = !board.archivedCount;
+    $('#open-archive').textContent = `Archive (${board.archivedCount})`;
+    renderFilterChoices();
 
     // Keep scroll positions and keyboard focus across the redraw.
     const wrap = $('#columns');
@@ -467,6 +519,9 @@
     wrap.scrollLeft = scroll;
     if (focused) $(`[data-id="${focused}"] .kcard`, wrap)?.focus({ preventScroll: true });
     sortables = canEdit() ? $$('.card-list', wrap).map(makeSortable) : [];
+    applyFilters();
+    syncCardDialog();
+    if (linkedCard) { openCardFromLink(linkedCard); linkedCard = null; }
 
     // Point out cards that someone else just added or moved.
     if (before) {
@@ -500,7 +555,7 @@
     const to = board.columns.find(c => c.id === columnId);
     const [card] = from.cards.splice(from.cards.findIndex(k => k.id === cardId), 1);
     to.cards.splice(position, 0, card);
-    $$('.column').forEach((el, i) => { $('.count', el).textContent = board.columns[i].cards.length; });
+    applyFilters();
     board.version = '';
     saving += 1;
     try {
@@ -533,13 +588,93 @@
   });
   $('#edit-board').addEventListener('click', () => openBoardDialog(board.board));
 
+  /* ─── Filters ─────────────────────────────────────────── */
+  const filterForm = $('#board-filters');
+  let filteredBoard = null;
+
+  function resetFilters() {
+    filterForm.reset();
+    ['assignee', 'label'].forEach((name) => { filterForm.elements[name].innerHTML = ''; }); // these belong to one board
+  }
+
+  function renderFilterChoices() {
+    const { assignee, label } = filterForm.elements;
+    const fill = (el, options) => {
+      const html = options.map(([v, name]) => `<option value="${v}">${esc(name)}</option>`).join('');
+      if (el.dataset.html === html && el.options.length) return; // don't close a list that's open
+      const value = el.value;
+      el.innerHTML = html;
+      el.dataset.html = html;
+      el.value = value;
+      if (el.selectedIndex < 0) el.value = '';
+    };
+    const others = board.members.filter(m => m.id !== me.id);
+    fill(assignee, [['', 'Anyone'], [me.id, 'Me'], ...others.map(m => [m.id, m.name]), ['none', 'No one']]);
+    fill(label, [['', 'Any label'], ...board.labels.map(l => [l.id, l.name]), ['none', 'No labels']]);
+  }
+
+  function matcher() {
+    const { text, assignee, label, priority, due } = Object.fromEntries(new FormData(filterForm));
+    const words = text.toLowerCase().split(/\s+/).filter(Boolean);
+    const active = words.length + [assignee, label, priority, due].filter(Boolean).length;
+    if (!active) return null;
+    const is = (choice, value) => !choice || (choice === 'none' ? !value : String(value) === choice);
+    return (k) => {
+      const all = `${k.title} ${k.description || ''}`.toLowerCase();
+      const days = k.dueDate && daysUntil(k.dueDate);
+      return words.every(w => all.includes(w)) && is(assignee, k.assigneeId) && is(priority, k.priority)
+        && (!label || (label === 'none' ? !k.labelIds.length : k.labelIds.includes(Number(label))))
+        && (!due || { overdue: k.dueDate && days < 0, week: k.dueDate && days >= 0 && days <= 7, none: !k.dueDate }[due]);
+    };
+  }
+
+  /** Hide cards that don't match. They stay in the list, so dragging still lands in the right place. */
+  function applyFilters() {
+    const matches = matcher();
+    let shown = 0;
+    $$('.column', $('#columns')).forEach((el, i) => {
+      const { cards } = board.columns[i];
+      const on = new Set(cards.filter(k => !matches || matches(k)).map(k => String(k.id)));
+      $$('[data-id]', el).forEach((li) => { li.hidden = !on.has(li.dataset.id); });
+      $('.count', el).textContent = matches ? `${on.size} of ${cards.length}` : cards.length;
+      shown += on.size;
+    });
+    $('#clear-filters').hidden = !matches;
+    $('#filter-result').textContent = matches ? `${plural(shown, 'card')} found` : '';
+    $('#toggle-filters').classList.toggle('on', Boolean(matches));
+    $('#toggle-filters').textContent = matches ? 'Filter: on' : 'Filter';
+  }
+  filterForm.addEventListener('input', () => { if (board) applyFilters(); });
+  filterForm.addEventListener('reset', () => setTimeout(() => { if (board) applyFilters(); }));
+  filterForm.addEventListener('submit', e => e.preventDefault());
+  $('#toggle-filters').addEventListener('click', (e) => {
+    filterForm.hidden = !filterForm.hidden;
+    e.currentTarget.setAttribute('aria-expanded', !filterForm.hidden);
+    if (!filterForm.hidden) filterForm.elements.text.focus();
+  });
+
   /* ─── Card dialog ─────────────────────────────────────── */
   const cardDlg = $('#card-dialog');
   const cardForm = $('#card-form');
-  const cardState = { card: null, columnId: null };
+  const cardState = { card: null, columnId: null, labelIds: new Set(), labelsTouched: false };
+  const findCard = id => board?.columns.flatMap(c => c.cards.map(k => [c, k])).find(([, k]) => k.id === Number(id));
+
+  function openCardFromLink(id) {
+    const found = findCard(id);
+    if (found) openCardDialog(...found);
+    else { toast('That card has been archived or deleted.', true); clearCardLink(); }
+  }
+
+  /** The address follows the open card, so it can be copied and shared. */
+  function clearCardLink() {
+    if (!location.hash.startsWith(`#board/${boardId}/card/`)) return;
+    history.replaceState(null, '', `#board/${boardId}`);
+    currentRoute = `board/${boardId}`;
+  }
 
   function openCardDialog(column, card = null) {
-    Object.assign(cardState, { card, columnId: column.id });
+    if (cardDlg.open && cardState.card && cardState.card.id === card?.id) return;
+    Object.assign(cardState, { card, columnId: column.id, labelIds: new Set(card?.labelIds), labelsTouched: false });
     const f = cardForm.elements;
     cardForm.reset();
     clearErrors(cardForm);
@@ -550,39 +685,397 @@
     f.description.value = card?.description || '';
     f.assigneeId.value = card?.assigneeId || '';
     f.dueDate.value = card?.dueDate || '';
+    f.priority.value = card?.priority || '';
+    renderCardLabels();
     const readOnly = !canEdit();
-    [f.title, f.description, f.dueDate, f.assigneeId, f.columnId].forEach((el) => { el.disabled = readOnly; });
+    [f.title, f.description, f.dueDate, f.assigneeId, f.columnId, f.priority].forEach((el) => { el.disabled = readOnly; });
     $('button[type=submit]', cardForm).hidden = readOnly;
-    $('#delete-card').hidden = readOnly || !card;
+    $('button[type=submit]', cardForm).textContent = card ? 'Save card' : 'Add card';
+    $('#archive-card').hidden = readOnly || !card;
     $('#card-dialog-title').textContent = readOnly ? 'Card' : card ? 'Edit card' : 'New card';
-    cardDlg.showModal();
+    $('#card-side').hidden = !card;
+    cardDlg.classList.toggle('dialog-wide', Boolean(card));
+    if (card) {
+      history.replaceState(null, '', `#board/${boardId}/card/${card.id}`);
+      currentRoute = `board/${boardId}/card/${card.id}`;
+      openCardDetails();
+      if (Number($('#inbox-count').dataset.count)) markRead({ cardId: card.id });
+    }
+    if (!cardDlg.open) cardDlg.showModal();
     if (!card) f.title.focus();
   }
+  cardDlg.addEventListener('close', () => { if (!cardDlg.open) clearCardLink(); });
+
+  /** Someone else changed the board while a card was open. */
+  function syncCardDialog() {
+    if (!cardDlg.open || !cardState.card) return;
+    const found = findCard(cardState.card.id);
+    if (!found) {
+      cardDlg.close();
+      toast('That card was archived or deleted.', true);
+      return;
+    }
+    const [column, now] = found;
+    const old = cardState.card;
+    // Show their changes in any field that hasn't been edited here.
+    ['title', 'description', 'dueDate', 'assigneeId', 'priority'].forEach((key) => {
+      const field = cardForm.elements[key];
+      if (field.value === String(old[key] ?? '') && field !== document.activeElement) field.value = now[key] ?? '';
+    });
+    if (Number(cardForm.elements.columnId.value) === cardState.columnId) cardForm.elements.columnId.value = column.id;
+    if (!cardState.labelsTouched) cardState.labelIds = new Set(now.labelIds);
+    const stale = now.updatedAt !== old.updatedAt || now.commentCount !== old.commentCount || now.checkDone !== old.checkDone || now.checkTotal !== old.checkTotal;
+    cardState.columnId = column.id;
+    cardState.card = now;
+    renderCardLabels();
+    if (stale) loadCardDetails();
+  }
+
+  function renderCardLabels() {
+    const { labelIds } = cardState;
+    const focused = document.activeElement?.dataset?.label;
+    const editable = canEdit();
+    const choices = editable ? board.labels : board.labels.filter(l => labelIds.has(l.id));
+    $('#card-labels').innerHTML = choices.map(l => (editable
+      ? `<button type="button" class="label ${l.color}" data-label="${l.id}" aria-pressed="${labelIds.has(l.id)}">${esc(l.name)}</button>`
+      : labelChip(l))).join('')
+      + (editable ? `<button type="button" class="link-plain" data-edit-labels>${board.labels.length ? 'Edit labels' : 'Create a label'}</button>`
+        : choices.length ? '' : '<span class="muted small">None</span>');
+    if (focused) $(`#card-labels [data-label="${focused}"]`)?.focus();
+  }
+  $('#card-labels').addEventListener('click', (e) => {
+    if (e.target.closest('[data-edit-labels]')) { openLabels(); return; }
+    const id = Number(e.target.closest('[data-label]')?.dataset.label);
+    if (!id) return;
+    if (!cardState.labelIds.delete(id)) cardState.labelIds.add(id);
+    cardState.labelsTouched = true;
+    renderCardLabels();
+  });
 
   onSubmit(cardForm, async (data) => {
-    const { card, columnId } = cardState;
+    const { card, columnId, labelIds, labelsTouched } = cardState;
     if (card) {
-      await api('PATCH', `cards?id=${card.id}`, data);
+      // Send only what was changed here, so nobody else's edit is undone.
+      const changes = {};
+      ['title', 'description', 'dueDate', 'assigneeId', 'priority'].forEach((key) => {
+        if (data[key] !== String(card[key] ?? '')) changes[key] = data[key];
+      });
+      if (labelsTouched) changes.labelIds = [...labelIds];
+      if (Object.keys(changes).length) await api('PATCH', `cards?id=${card.id}`, changes);
       if (Number(data.columnId) !== columnId) {
         await api('POST', 'move', { cardId: card.id, columnId: data.columnId, position: 100000 });
       }
     } else {
-      await api('POST', 'cards', data);
+      await api('POST', 'cards', { ...data, labelIds: [...labelIds] });
     }
     cardDlg.close();
     toast(card ? 'Card saved.' : 'Card added.');
     refreshBoard();
   });
 
-  $('#delete-card').addEventListener('click', async () => {
-    const { card } = cardState;
-    if (!await confirmFirst(`Delete “${card.title}”?`, 'This can\'t be undone.', 'Delete card')) return;
+  /** Archive a card or column, with a way back. */
+  async function archive(what, dialog, message) {
     try {
-      await api('DELETE', `cards?id=${card.id}`);
-      cardDlg.close();
-      toast('Card deleted.');
+      await api('POST', 'archive', { ...what, archived: true });
+      cardState.card = null;
+      dialog.close();
+      toast(message, false, {
+        label: 'Undo',
+        run: async () => {
+          try { await api('POST', 'archive', { ...what, archived: false }); refreshBoard(); } catch (err) { toast(err.message, true); }
+        },
+      });
       refreshBoard();
-    } catch (err) { toast(err.message, true); }
+    } catch (err) { showErrors($('form:not([method=dialog])', dialog), err); }
+  }
+  $('#archive-card').addEventListener('click', () => archive({ cardId: cardState.card.id }, cardDlg, 'Card archived.'));
+
+  /* ─── Checklist, comments and history on a card ───────── */
+  let details = null;
+  let detailsRequest = 0;
+  let editingComment = null;
+  let cardTab = 'comments';
+  const pickCardTab = segmented($('#card-tabs'), cardTab, (v) => { cardTab = v; showCardTab(); });
+  const checkForm = $('#check-form');
+  const commentForm = $('#comment-form');
+
+  function showCardTab() {
+    $('#card-comments').hidden = cardTab !== 'comments';
+    $('#card-history').hidden = cardTab !== 'history';
+  }
+
+  function openCardDetails() {
+    details = null;
+    cardTab = 'comments';
+    pickCardTab(cardTab);
+    showCardTab();
+    [checkForm, commentForm].forEach((f) => { f.reset(); clearErrors(f); f.hidden = !canEdit(); });
+    stopEditingComment();
+    $('#checklist').innerHTML = '';
+    $('#check-count').textContent = '';
+    $('#card-history').innerHTML = '';
+    $('#comment-list').innerHTML = '<li class="muted">Loading…</li>';
+    return loadCardDetails();
+  }
+
+  async function loadCardDetails() {
+    const { id } = cardState.card;
+    const request = ++detailsRequest;
+    try {
+      const data = await api('GET', `card?id=${id}`);
+      if (request !== detailsRequest || cardState.card?.id !== id) return;
+      details = data;
+      renderDetails();
+    } catch (err) {
+      if (request === detailsRequest && !details) $('#comment-list').innerHTML = `<li class="error">${esc(err.message)}</li>`;
+    }
+  }
+
+  function commentBody(c) {
+    // Escape first, then mark the names, which the server has already matched.
+    let html = esc(c.body);
+    [...new Set(c.mentions)].forEach((name) => {
+      const safe = esc(name).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      html = html.replace(new RegExp(`(^|[^\\p{L}\\p{N}>])(@${safe})(?![\\p{L}\\p{N}])`, 'giu'), '$1<strong class="mention">$2</strong>');
+    });
+    return html;
+  }
+
+  function renderDetails() {
+    const { checklist, comments, activity } = details;
+    const editable = canEdit();
+    const list = $('#checklist');
+    const focused = list.contains(document.activeElement) && document.activeElement.closest('li')?.dataset.item;
+    $('#check-count').textContent = checklist.length ? `${checklist.filter(i => i.done).length} of ${checklist.length} done` : '';
+    list.innerHTML = checklist.map(i => `
+      <li data-item="${i.id}"><label class="check"><input type="checkbox"${i.done ? ' checked' : ''}${editable ? '' : ' disabled'} /><span>${esc(i.text)}</span></label>
+        ${editable ? `<button type="button" class="icon-btn" aria-label="Remove ${esc(i.text)}">×</button>` : ''}</li>`).join('')
+      || (editable ? '' : '<li class="muted small">Nothing here yet.</li>');
+    if (focused) $(`[data-item="${focused}"] input`, list)?.focus();
+
+    $('#comment-list').innerHTML = comments.map((c) => {
+      const mine = c.userId === me.id;
+      const who = c.userId ? { id: c.userId, name: c.userName } : FORMER;
+      const buttons = editable ? `${mine ? '<button type="button" class="link-plain" data-edit>Edit</button>' : ''}
+        ${mine || board.board.role === 'owner' ? '<button type="button" class="link-plain" data-delete>Delete</button>' : ''}` : '';
+      return `<li data-comment="${c.id}">${avatar(who)}
+        <div><p class="comment-head"><strong>${esc(who.name)}</strong> <span class="muted small">${esc(ago(c.at))}${c.edited ? ', edited' : ''}</span></p>
+        <p class="comment-body">${commentBody(c)}</p>${buttons.trim() ? `<p class="comment-tools">${buttons}</p>` : ''}</div></li>`;
+    }).join('') || `<li class="muted small">${editable ? 'No comments yet. Start the conversation below.' : 'No comments yet.'}</li>`;
+    $('#card-history').innerHTML = activity.map(timelineRow).join('') || '<li class="muted">Changes to this card will show up here.</li>';
+  }
+
+  /** After changing something on the card, refresh both it and the board behind it. */
+  async function detailsChanged() { await loadCardDetails(); refreshBoard(); }
+
+  onSubmit(checkForm, async (data) => {
+    if (!data.text.trim()) return;
+    await api('POST', 'checklist', { cardId: cardState.card.id, text: data.text });
+    checkForm.reset();
+    await detailsChanged();
+    checkForm.elements.text.focus();
+  });
+
+  async function changeChecklist(method, id, body) {
+    clearErrors(checkForm);
+    try { await api(method, `checklist?id=${id}`, body); } catch (err) { showErrors(checkForm, err); }
+    await detailsChanged();
+  }
+  $('#checklist').addEventListener('change', e => changeChecklist('PATCH', e.target.closest('li').dataset.item, { done: e.target.checked }));
+  $('#checklist').addEventListener('click', async (e) => {
+    if (!e.target.closest('.icon-btn')) return;
+    await changeChecklist('DELETE', e.target.closest('li').dataset.item);
+    checkForm.elements.text.focus();
+  });
+
+  function stopEditingComment() {
+    editingComment = null;
+    commentForm.reset();
+    hideMentions();
+    $('button[type=submit]', commentForm).textContent = 'Comment';
+    $('#cancel-edit').hidden = true;
+  }
+  $('#cancel-edit').addEventListener('click', stopEditingComment);
+
+  onSubmit(commentForm, async ({ body }) => {
+    if (editingComment) await api('PATCH', `comments?id=${editingComment}`, { body });
+    else await api('POST', 'comments', { cardId: cardState.card.id, body });
+    stopEditingComment();
+    await detailsChanged();
+    if (cardDlg.open) $('#comment-list').lastElementChild?.scrollIntoView({ block: 'nearest' });
+  });
+
+  $('#comment-list').addEventListener('click', async (e) => {
+    const id = Number(e.target.closest('[data-comment]')?.dataset.comment);
+    if (e.target.closest('[data-edit]')) {
+      editingComment = id;
+      commentForm.elements.body.value = details.comments.find(c => c.id === id).body;
+      $('button[type=submit]', commentForm).textContent = 'Save comment';
+      $('#cancel-edit').hidden = false;
+      commentForm.elements.body.focus();
+    } else if (e.target.closest('[data-delete]')) {
+      if (!await confirmFirst('Delete this comment?', 'This can\'t be undone.', 'Delete comment')) return;
+      try {
+        await api('DELETE', `comments?id=${id}`);
+        if (editingComment === id) stopEditingComment();
+      } catch (err) { showErrors(commentForm, err); }
+      await detailsChanged();
+    }
+  });
+
+  /* Suggest names after an @ */
+  const mentionList = $('#mention-list');
+  const commentBox = commentForm.elements.body;
+  let mention = null; // { start, people, at }
+
+  function hideMentions() {
+    mention = null;
+    mentionList.hidden = true;
+    commentBox.removeAttribute('aria-activedescendant');
+  }
+
+  function suggestMentions() {
+    const before = commentBox.value.slice(0, commentBox.selectionStart);
+    const typed = /(?:^|[^\p{L}\p{N}])@([^@\n]{0,40})$/u.exec(before);
+    const q = typed?.[1].toLowerCase();
+    const people = typed ? board.members.filter(m => m.id !== me.id
+      && (m.name.toLowerCase().startsWith(q) || (q && m.name.toLowerCase().split(' ').some(w => w.startsWith(q))))).slice(0, 6) : [];
+    if (!people.length) { hideMentions(); return; }
+    mention = { start: before.length - typed[1].length, people, at: 0 };
+    renderMentions();
+  }
+
+  function renderMentions() {
+    mentionList.innerHTML = mention.people.map((m, i) => `<li role="option" id="mention-${i}" data-i="${i}" aria-selected="${i === mention.at}">${avatar(m)}${esc(m.name)}</li>`).join('');
+    mentionList.hidden = false;
+    commentBox.setAttribute('aria-activedescendant', `mention-${mention.at}`);
+  }
+
+  function pickMention(i) {
+    commentBox.setRangeText(`${mention.people[i].name} `, mention.start, commentBox.selectionStart, 'end');
+    hideMentions();
+    commentBox.focus();
+  }
+
+  commentBox.addEventListener('input', suggestMentions);
+  commentBox.addEventListener('blur', () => setTimeout(hideMentions, 150));
+  mentionList.addEventListener('mousedown', (e) => {
+    e.preventDefault(); // keep the cursor in the comment
+    const li = e.target.closest('[data-i]');
+    if (li) pickMention(Number(li.dataset.i));
+  });
+  commentBox.addEventListener('keydown', (e) => {
+    if (mention) {
+      const step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+      if (step) { mention.at = (mention.at + step + mention.people.length) % mention.people.length; renderMentions(); }
+      else if (e.key === 'Enter' || e.key === 'Tab') pickMention(mention.at);
+      else if (e.key === 'Escape') hideMentions();
+      else return;
+      e.preventDefault();
+      e.stopPropagation();
+    } else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+      e.preventDefault();
+      commentForm.requestSubmit();
+    }
+  });
+
+  /* ─── Labels dialog ───────────────────────────────────── */
+  const labelForm = $('#label-form');
+  const LABEL_COLORS = ['gray', 'red', 'orange', 'yellow', 'green', 'blue', 'purple', 'pink'];
+  let editingLabel = null;
+  $('#label-colors').innerHTML = LABEL_COLORS.map(c => `<label class="swatch ${c}"><input type="radio" name="color" value="${c}" /><span class="sr-only">${c}</span></label>`).join('');
+
+  function openLabels() {
+    editLabel(null);
+    renderLabelList();
+    $('#labels-dialog').showModal();
+    labelForm.elements.name.focus();
+  }
+
+  function renderLabelList() {
+    $('#label-list').innerHTML = board.labels.map(l => `<li data-label="${l.id}">${labelChip(l)}
+      <button type="button" class="link-plain" data-edit aria-label="Edit ${esc(l.name)}">Edit</button>
+      <button type="button" class="link-danger" data-delete aria-label="Delete ${esc(l.name)}">Delete</button></li>`).join('')
+      || '<li class="muted">No labels yet. Labels like “Bug” or “Design” help you sort and filter cards.</li>';
+  }
+
+  function editLabel(label) {
+    editingLabel = label;
+    clearErrors(labelForm);
+    labelForm.elements.name.value = label?.name || '';
+    labelForm.elements.color.value = label?.color || LABEL_COLORS[1 + (board.labels.length % (LABEL_COLORS.length - 1))];
+    $('#label-form-title').textContent = label ? `Edit “${label.name}”` : 'Add a label';
+    $('button[type=submit]', labelForm).textContent = label ? 'Save label' : 'Add label';
+    $('#cancel-label').hidden = !label;
+  }
+  $('#cancel-label').addEventListener('click', () => editLabel(null));
+
+  onSubmit(labelForm, async (data) => {
+    if (editingLabel) await api('PATCH', `labels?id=${editingLabel.id}`, data);
+    else {
+      const { label } = await api('POST', 'labels', { ...data, boardId });
+      // Made from a card, so it's almost certainly meant for that card.
+      cardState.labelIds.add(label.id);
+      cardState.labelsTouched = true;
+    }
+    await refreshBoard();
+    editLabel(null);
+    renderCardLabels();
+    labelForm.elements.name.focus();
+  });
+
+  $('#label-list').addEventListener('click', async (e) => {
+    const label = board.labels.find(l => l.id === Number(e.target.closest('[data-label]')?.dataset.label));
+    if (!label) return;
+    if (e.target.closest('[data-edit]')) { editLabel(label); labelForm.elements.name.focus(); return; }
+    if (!e.target.closest('[data-delete]')) return;
+    if (!await confirmFirst(`Delete “${label.name}”?`, 'It\'ll be taken off every card on this board.', 'Delete label')) return;
+    try {
+      await api('DELETE', `labels?id=${label.id}`);
+      cardState.labelIds.delete(label.id);
+      editLabel(null);
+      await refreshBoard();
+    } catch (err) { showErrors(labelForm, err); }
+  });
+
+  /* ─── Archive dialog ──────────────────────────────────── */
+  const archiveDlg = $('#archive-dialog');
+  $('#open-archive').addEventListener('click', () => {
+    $('#archive-list').innerHTML = '<p class="muted">Loading…</p>';
+    archiveDlg.showModal();
+    loadArchive();
+  });
+
+  async function loadArchive() {
+    const box = $('#archive-list');
+    try {
+      const { columns, cards } = await api('GET', `archive?board=${boardId}`);
+      const row = (kind, x, sub) => `<li data-kind="${kind}" data-id="${x.id}" data-name="${esc(x.name || x.title)}">
+        <span><span class="item-title">${esc(x.name || x.title)}</span><br /><span class="item-sub">${esc(sub)}, archived ${esc(ago(x.at))}</span></span>
+        ${canEdit() ? `<button type="button" class="btn btn-ghost" data-restore>Restore</button>
+        <button type="button" class="link-danger" data-delete>Delete</button>` : ''}</li>`;
+      box.innerHTML = [
+        columns.length ? `<h3>Columns</h3><ul class="archive">${columns.map(c => row('column', c, plural(c.cardCount, 'card'))).join('')}</ul>` : '',
+        cards.length ? `<h3>Cards</h3><ul class="archive">${cards.map(k => row('card', k, k.columnName)).join('')}</ul>` : '',
+      ].join('') || '<p class="muted">Nothing is archived.</p>';
+    } catch (err) { box.innerHTML = `<p class="error">${esc(err.message)}</p>`; }
+  }
+
+  $('#archive-list').addEventListener('click', async (e) => {
+    const li = e.target.closest('li');
+    if (!li) return;
+    const { kind, id, name } = li.dataset;
+    try {
+      if (e.target.closest('[data-restore]')) {
+        await api('POST', 'archive', { [`${kind}Id`]: Number(id), archived: false });
+      } else if (e.target.closest('[data-delete]')) {
+        const text = kind === 'column' ? 'The column and all its cards will be gone for good.' : 'The card, its checklist and its comments will be gone for good.';
+        if (!await confirmFirst(`Delete “${name}”?`, text, `Delete ${kind}`)) return;
+        await api('DELETE', `${kind}s?id=${id}`);
+      } else return;
+      loadArchive();
+      refreshBoard();
+    } catch (err) { $('#archive-list').insertAdjacentHTML('afterbegin', `<p class="error" role="alert">${esc(err.message)}</p>`); }
   });
 
   /* ─── Column dialog ───────────────────────────────────── */
@@ -595,7 +1088,7 @@
     clearErrors(columnForm);
     columnForm.elements.name.value = column ? column.name : '';
     $('#column-dialog-title').textContent = column ? 'Edit column' : 'New column';
-    $('#delete-column').hidden = !column;
+    $('#archive-column').hidden = !column;
     columnDlg.showModal();
   }
 
@@ -607,17 +1100,7 @@
     refreshBoard();
   });
 
-  $('#delete-column').addEventListener('click', async () => {
-    const c = editingColumn;
-    const inside = c.cards.length ? `Its ${plural(c.cards.length, 'card')} will be deleted too. ` : '';
-    if (!await confirmFirst(`Delete “${c.name}”?`, `${inside}This can't be undone.`, 'Delete column')) return;
-    try {
-      await api('DELETE', `columns?id=${c.id}`);
-      columnDlg.close();
-      toast('Column deleted.');
-      refreshBoard();
-    } catch (err) { toast(err.message, true); }
-  });
+  $('#archive-column').addEventListener('click', () => archive({ columnId: editingColumn.id }, columnDlg, 'Column archived, with its cards.'));
 
   /* ─── Members dialog ──────────────────────────────────── */
   const membersDlg = $('#members-dialog');
@@ -683,7 +1166,7 @@
   });
 
   /* ═══════════════════════════════════════════════════════
-     MY TASKS, TEAM, ACTIVITY
+     MY TASKS, INBOX, TEAM, ACTIVITY
      ═══════════════════════════════════════════════════════ */
   let tasks = [];
   let taskFilter = 'open';
@@ -707,12 +1190,79 @@
       const heading = group && group !== last ? `<h2 class="list-group-title">${esc(group)}</h2>` : '';
       last = group;
       return `${heading}
-        <a class="item" href="#board/${t.boardId}">
+        <a class="item" href="#board/${t.boardId}/card/${t.id}">
           <span><span class="item-title">${esc(t.title)}</span><br /><span class="item-sub">${esc(t.boardName)}</span></span>
-          <span class="item-meta">${t.dueDate && !t.done && late(t) ? dueBadge(t.dueDate) : ''}<span class="badge">${esc(t.columnName)}</span></span>
+          <span class="item-meta">${t.dueDate && !t.done && late(t) ? dueBadge(t.dueDate) : ''}${t.priority && !t.done ? priorityMark(t.priority) : ''}<span class="badge">${esc(t.columnName)}</span></span>
         </a>`;
     }).join('') || empty(...none);
   }
+
+  /* Inbox */
+  let inbox = [];
+  let inboxFilter = 'unread';
+  let inboxTimer;
+  segmented($('#inbox-filter'), inboxFilter, (v) => { inboxFilter = v; renderInbox(); });
+
+  function setUnread(n) {
+    const el = $('#inbox-count');
+    el.hidden = !n;
+    el.innerHTML = n ? `${n > 99 ? '99+' : n}<span class="sr-only"> unread</span>` : '';
+    el.dataset.count = n;
+    $('#read-all').hidden = !n;
+  }
+
+  function loadInbox() {
+    return load($('#inbox-list'), 'inbox', (data) => { inbox = data.items; setUnread(data.unread); renderInbox(); });
+  }
+
+  /** Boards bring the unread count with them; other screens ask once a minute. */
+  async function checkInbox() {
+    clearTimeout(inboxTimer);
+    if (!me || boardId || document.hidden) return;
+    if (currentRoute === 'inbox') await loadInbox();
+    else {
+      try {
+        const { unread } = await api('GET', 'inbox?count');
+        if (me) setUnread(unread);
+      } catch { /* try again in a minute */ }
+    }
+    clearTimeout(inboxTimer);
+    inboxTimer = setTimeout(checkInbox, 60000);
+  }
+  document.addEventListener('visibilitychange', checkInbox);
+
+  function inboxText(n) {
+    const card = `<strong>${esc(n.cardTitle)}</strong>`;
+    if (n.kind === 'mention') return `mentioned you on ${card}`;
+    if (n.kind === 'comment') return `commented on ${card}`;
+    if (n.kind === 'assigned') return `assigned ${card} to you`;
+    if (n.kind === 'due') return n.meta.to ? `moved the due date of ${card} to ${esc(fmtDay(n.meta.to))}` : `removed the due date from ${card}`;
+    return `added you to <strong>${esc(n.boardName)}</strong>`;
+  }
+
+  function renderInbox() {
+    const shown = inbox.filter(n => inboxFilter === 'all' || n.unread);
+    $('#inbox-list').innerHTML = shown.map(n => `
+      <a class="item inbox-item${n.unread ? ' unread' : ''}" data-id="${n.id}" href="#board/${n.boardId}${n.cardId ? `/card/${n.cardId}` : ''}">
+        ${avatar({ id: n.userId, name: n.userName })}
+        <span><strong>${esc(n.userName)}</strong> ${inboxText(n)}${n.excerpt ? `<br /><span class="item-sub inbox-excerpt">${esc(n.excerpt)}</span>` : ''}</span>
+        <span class="item-meta">${n.kind === 'board' ? '' : `<span>${esc(n.boardName)}</span>`}<span>${esc(ago(n.at))}</span>${n.unread ? '<span class="sr-only">Unread</span>' : ''}</span>
+      </a>`).join('') || (inboxFilter === 'unread'
+      ? empty('You\'re all caught up', 'New mentions, comments and assignments will show up here.')
+      : empty('Nothing here yet', 'Mentions, comments and assignments will show up here.'));
+  }
+
+  async function markRead(what) {
+    try { setUnread((await api('POST', 'inbox', what)).unread); } catch { /* it stays unread */ }
+  }
+  $('#inbox-list').addEventListener('click', (e) => {
+    const item = inbox.find(n => n.id === Number(e.target.closest('[data-id]')?.dataset.id));
+    if (item?.unread) { item.unread = false; markRead({ id: item.id }); }
+  });
+  $('#read-all').addEventListener('click', async () => {
+    await markRead({ all: true });
+    loadInbox();
+  });
 
   let team = [];
   function loadTeam() {
@@ -746,6 +1296,54 @@
       $('#all-activity').innerHTML = data.activity.map(timelineRow).join('') || '<li class="muted">Changes to your boards will show up here.</li>';
     });
   }
+
+  /* ═══════════════════════════════════════════════════════
+     SEARCH
+     ═══════════════════════════════════════════════════════ */
+  const searchDlg = $('#search-dialog');
+  const searchInput = $('#search-input');
+  let searchTimer;
+  let searchRequest = 0;
+
+  function openSearch() {
+    if ($('dialog[open]')) return;
+    searchDlg.showModal();
+    searchInput.select();
+  }
+  $('#open-search').addEventListener('click', openSearch);
+  document.addEventListener('keydown', (e) => {
+    if (!me || e.key !== '/' || e.metaKey || e.ctrlKey || e.altKey || e.target.closest('input, textarea, select')) return;
+    e.preventDefault();
+    openSearch();
+  });
+  searchDlg.addEventListener('click', (e) => { if (e.target === searchDlg || e.target.closest('a')) searchDlg.close(); });
+
+  async function runSearch() {
+    const q = searchInput.value.trim();
+    const request = ++searchRequest;
+    const box = $('#search-results');
+    if (!q) { box.innerHTML = ''; return; }
+    try {
+      const { cards, boards: found } = await api('GET', `search?q=${encodeURIComponent(q)}`);
+      if (request !== searchRequest) return;
+      box.innerHTML = [
+        ...found.map(b => `<a href="#board/${b.id}"><span class="item-title">${esc(b.name)}</span><span class="item-sub">Board</span></a>`),
+        ...cards.map(k => `<a href="#board/${k.boardId}/card/${k.id}"><span class="item-title">${esc(k.title)}</span><span class="item-sub">${esc(k.boardName)}, ${esc(k.columnName)}</span></a>`),
+      ].join('') || `<p class="muted">Nothing matches “${esc(q)}”.</p>`;
+    } catch (err) {
+      if (request === searchRequest) box.innerHTML = `<p class="error">${esc(err.message)}</p>`;
+    }
+  }
+  searchInput.addEventListener('input', () => { clearTimeout(searchTimer); searchTimer = setTimeout(runSearch, 200); });
+  searchDlg.addEventListener('keydown', (e) => {
+    const links = $$('a', searchDlg);
+    const step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+    if (step && links.length) {
+      e.preventDefault();
+      const to = links.indexOf(document.activeElement) + step;
+      (to < 0 ? searchInput : links[Math.min(to, links.length - 1)]).focus();
+    } else if (e.key === 'Enter' && e.target === searchInput) links[0]?.click();
+  });
 
   /* ═══════════════════════════════════════════════════════
      SETTINGS
