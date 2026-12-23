@@ -4,6 +4,7 @@
   "outputDirectory": "public",
   "cleanUrls": true,
   "trailingSlash": false,
+  "crons": [{ "path": "/api/app/daily", "schedule": "20 11 * * *" }],
   "redirects": [
     { "source": "/register", "destination": "/signup", "permanent": true },
     { "source": "/boards", "destination": "/dashboard", "permanent": true },
@@ -17,7 +18,7 @@
   ],
   "headers": [
     {
-      "source": "/(dashboard|login|signup|reset-password)",
+      "source": "/(dashboard|login|signup|reset-password|request|form)",
       "headers": [
         { "key": "X-Robots-Tag", "value": "noindex, nofollow" },
         { "key": "Cache-Control", "value": "no-store" },
