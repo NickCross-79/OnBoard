@@ -6,8 +6,9 @@ import { createBoard, createColumn, createCard, addMember, updateCard, liveCard 
 import { addComment, addItem, createLabel, updateItem } from '../lib/cards.js';
 import { answerAssignment } from '../lib/promises.js';
 import { askClient } from '../lib/requests.js';
+import { saveStarter, updateCatchup } from '../lib/catchup.js';
 import { BUILT_IN, createWelcome, sendWelcome } from '../lib/welcome.js';
-import { createMilestone, setBlock } from '../lib/plan.js';
+import { createMilestone, updateMilestone, setBlock } from '../lib/plan.js';
 import { addTime } from '../lib/connect.js';
 
 export const DEMO_PASSWORD = 'password';
@@ -42,12 +43,12 @@ export async function addDemoData() {
 
   const launch = await board('alice', 'Product Launch', 'Everything needed to ship v1.0 to the public.',
     [['ben', 'editor'], ['carol', 'editor'], ['devon', 'viewer']], [
-      ['To do', [['Write launch blog post', 'carol', 4, null, 'medium', ['Content']], ['Prepare press kit', null, 6], ['Draft onboarding emails', 'ben', null]]],
+      ['To do', [['Write launch blog post', 'carol', 4, null, 'medium', ['Content']], ['Prepare press kit', null, 2], ['Draft onboarding emails', 'ben', null]]],
       ['Doing', [['Fix signup flow bug', 'ben', 1, 'Users with a + in their email cannot register.', 'urgent', ['Bug']], ['Finalize pricing page copy', 'alice', 2, null, 'high', ['Content', 'Website']]]],
       ['Review', [['Landing page redesign', 'carol', -1, 'Waiting on design sign-off.', null, ['Design', 'Website']], ['Check analytics events', 'alice', 0]]],
       ['Done', [['Set up production hosting', 'alice', null], ['Buy domain', 'alice', null]]],
     ], { Bug: 'red', Content: 'purple', Design: 'pink', Website: 'blue' });
-  await board('ben', 'Website Redesign', 'Refresh of the marketing site.', [['alice', 'editor'], ['devon', 'editor']], [
+  const redesign = await board('ben', 'Website Redesign', 'Refresh of the marketing site.', [['alice', 'editor'], ['devon', 'editor']], [
     ['Backlog', [['Audit page performance', 'devon', null], ['Collect testimonial quotes', null, 9], ['Accessibility pass on nav', 'alice', null]]],
     ['In progress', [['New hero illustration', 'devon', 3], ['Move blog to new layout', 'ben', 5, 'Old posts need cleanup.']]],
     ['Shipped', [['Dark mode toggle', 'devon', null]]],
@@ -65,7 +66,9 @@ export async function addDemoData() {
   // Plans, promises and a client who hasn't replied.
   const { alice, ben, carol } = people;
   const [blog, bug, landing] = ['Write launch blog post', 'Fix signup flow bug', 'Landing page redesign'].map(title => launch[title]);
-  const { id: milestoneId } = await createMilestone(alice, { boardId: launch.boardId, name: 'Launch day', date: day(12) });
+  const { id: milestoneId } = await createMilestone(alice, { boardId: launch.boardId, name: 'Launch day', date: day(5) });
+  await updateMilestone(alice, milestoneId, { name: 'Launch day', date: day(12) });
+  await updateCard(ben, launch['Prepare press kit'], { dueDate: day(6), dateReason: 'blocked' });
   for (const [id, start] of [[blog, 2], [pricing, -1], [landing, -6], [launch['Prepare press kit'], 3]]) await updateCard(alice, id, { startDate: day(start), milestoneId });
   await setBlock(alice, { cardId: blog, blockerId: pricing });
   await setBlock(alice, { cardId: launch['Prepare press kit'], blockerId: landing });
@@ -82,8 +85,17 @@ export async function addDemoData() {
   const { id } = await createWelcome(people.devon, { boardName: 'Harbour Cafe site', clientName: 'Sam', remindDays: 3, ...BUILT_IN[0] });
   await sendWelcome(people.devon, { id });
 
+  // Devon only just joined the launch.
+  await saveStarter(alice, {
+    note: 'We\'re getting v1.0 ready for the public. Ask Carol about design and Ben about anything technical.',
+    items: 'Read the launch plan\nJoin the Monday call\nTry signing up as a new customer',
+  }, launch.boardId);
+  await updateCatchup(people.devon, { item: 'Read the launch plan', done: true }, launch.boardId);
+  for (const [who, id] of [[ben, launch.boardId], [carol, launch.boardId], [alice, redesign.boardId], [people.devon, redesign.boardId]]) await updateCatchup(who, { ready: true }, id);
+
   // A few weeks of finished work, so there's a pace to forecast from.
   const db = await getDb();
+  await db.query('UPDATE boards SET created_at = created_at - interval \'41 days\' WHERE id = $1', [launch.boardId]);
   await db.query('UPDATE onboard_requests SET created_at = now() - interval \'3 days\'');
   await db.query(
     `INSERT INTO cards (column_id, title, position, created_at, updated_at, done_at, archived_at)

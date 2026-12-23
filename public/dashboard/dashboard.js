@@ -1206,6 +1206,7 @@
     const owner = board.board.role === 'owner';
     memberForm.hidden = !owner;
     $('#leave-board').hidden = owner;
+    $('#member-guide').hidden = !canEdit();
     if ($('#member-list').contains(document.activeElement) && document.activeElement.tagName === 'SELECT') return;
     $('#member-list').innerHTML = board.members.map(m => `
       <li data-user="${m.id}">${avatar(m)}
@@ -1340,6 +1341,7 @@
     if (n.kind === 'declined') return `declined ${card}`;
     if (n.kind === 'answered') return { approved: `approved ${card}`, changes: `asked for changes to ${card}` }[n.meta.decision] || `replied about ${card}`;
     if (n.kind === 'onboarded') return `finished onboarding${n.meta.start ? `. The project starts ${esc(fmtDay(n.meta.start))}` : ''}`;
+    if (n.kind === 'starter') return `finished the starter list on <strong>${esc(n.boardName)}</strong>`;
     if (n.kind === 'unblocked') return `finished what ${card} was waiting for`;
     if (n.kind === 'rule') return `changed ${card}, which ${esc(n.meta.why)}`;
     if (n.kind === 'form') return `sent in ${card}`;
@@ -1354,7 +1356,7 @@
       <a class="item inbox-item${n.unread ? ' unread' : ''}" data-id="${n.id}" href="#board/${n.boardId}${n.cardId ? `/card/${n.cardId}` : ''}">
         ${avatar({ id: n.userId, name: n.userName })}
         <span><strong>${esc(n.userName)}</strong> ${inboxText(n)}${extra(n) ? `<br /><span class="item-sub inbox-excerpt">${esc(extra(n))}</span>` : ''}</span>
-        <span class="item-meta">${n.kind === 'board' ? '' : `<span>${esc(n.boardName)}</span>`}<span>${esc(ago(n.at))}</span>${n.unread ? '<span class="sr-only">Unread</span>' : ''}</span>
+        <span class="item-meta">${['board', 'starter'].includes(n.kind) ? '' : `<span>${esc(n.boardName)}</span>`}<span>${esc(ago(n.at))}</span>${n.unread ? '<span class="sr-only">Unread</span>' : ''}</span>
       </a>`).join('') || (inboxFilter === 'unread'
       ? empty('You\'re all caught up', 'New mentions, comments and assignments will show up here.')
       : empty('Nothing here yet', 'Mentions, comments and assignments will show up here.'));

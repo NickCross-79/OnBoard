@@ -13,7 +13,7 @@ database. There's no build step.
 | `public/request.html`, `welcome.html`, `form.html`, `guest.js` | Pages for people without an account: a client's reply, a new client's onboarding, and a board's intake form |
 | `api/app/[resource].js` | The API. Every route is listed at the top of the file |
 | `public/theme.js` | Light and dark mode, shared by both |
-| `lib/` | Accounts (`auth`), boards and cards (`boards`, `cards`), inbox and search (`inbox`), accepting cards and moving dates (`promises`), client requests (`requests`), client onboarding (`welcome`), files, milestones and blockers (`plan`), automations (`rules`), Rewind and forecasts (`insight`), time, import, export, forms and calendars (`connect`), emails (`alerts`), and what every change goes through (`core`) |
+| `lib/` | Accounts (`auth`), boards and cards (`boards`, `cards`), inbox and search (`inbox`), accepting cards and moving dates (`promises`), client requests (`requests`), client onboarding (`welcome`), catching up new teammates (`catchup`), files, milestones and blockers (`plan`), automations (`rules`), Rewind and forecasts (`insight`), time, import, export, forms and calendars (`connect`), emails (`alerts`), and what every change goes through (`core`) |
 | `scripts/dev-server.js` | Local server |
 
 ## Run it locally
@@ -27,7 +27,8 @@ npm test
 ```
 
 Log in as `alice@example.com` or `ben@example.com` with the password `password`.
-Devon (`devon@example.com`) has a client in the middle of onboarding.
+Devon (`devon@example.com`) has a client in the middle of onboarding,
+and has just joined Alice's Product Launch board.
 Demo accounts exist only in the temporary local database.
 
 ## Deploy on Vercel

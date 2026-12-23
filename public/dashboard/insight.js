@@ -81,15 +81,16 @@
   let past = null; // { steps, at, cache, playing }
   window.OB.rewinding = () => Boolean(past);
 
-  async function openRewind(from) {
-    if (past) { closeRewind(); return; }
+  /** `from`: start playing at this change. `only`: just these moments, each with its own caption. `showing`: stop at this one. */
+  async function openRewind(from, only = null, showing = null) {
+    if (past) { closeRewind(); if (!only) return; }
     const { boardId } = window.OB;
-    let steps;
-    try { ({ steps } = await api('GET', `rewind?board=${boardId}`)); } catch (err) { toast(err.message, true); return; }
+    let steps = only;
+    if (!only) try { ({ steps } = await api('GET', `rewind?board=${boardId}`)); } catch (err) { toast(err.message, true); return; }
     if (window.OB.boardId !== boardId) return;
     if (!steps.length) { toast('There\'s nothing to rewind yet. Changes are recorded from now on.'); return; }
-    const first = from ? steps.findIndex(s => s.id >= from) : -1;
-    past = { steps, at: first >= 0 ? first : steps.length - 1, cache: new Map(), playing: null };
+    const first = steps.findIndex(s => (from ? s.id >= from : s.id === showing));
+    past = { steps, at: first >= 0 ? first : steps.length - 1, cache: new Map(), playing: null, pace: only ? 3200 : 900 };
     window.OB.pause(true);
     window.OB.setView(window.OB.getView(), false); // puts the columns back on screen
     $('.board-wrap').classList.add('in-past');
@@ -101,8 +102,10 @@
       <input type="range" min="0" max="${steps.length - 1}" value="${past.at}" aria-label="Moment in this board's history" />
       <p id="rewind-when" role="status"></p><button type="button" class="btn btn-ghost" data-now>Back to now</button></div>`;
     await showStep(past.at);
-    if (first >= 0) play();
+    if (from && first >= 0) play();
   }
+
+  window.OB.replay = openRewind;
 
   function closeRewind() {
     if (!past) return;
@@ -129,8 +132,9 @@
     const step = past.steps[i];
     $('input', bar).value = i;
     const when = new Date(step.at).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', year: new Date(step.at).getFullYear() === new Date().getFullYear() ? undefined : 'numeric' });
-    $('#rewind-when').textContent = `${when}, ${step.userName}`;
-    $('input', bar).setAttribute('aria-valuetext', `${when}, ${step.userName}`);
+    const caption = `${when}, ${step.userName}${step.text ? ` ${step.text}` : ''}`;
+    $('#rewind-when').textContent = caption;
+    $('input', bar).setAttribute('aria-valuetext', caption);
     try {
       const data = await fetchStep(i);
       if (past !== mine || past.at !== i) return;
@@ -171,7 +175,7 @@
       const mine = past;
       if (!mine || mine.at >= mine.steps.length - 1) { stop(); return; }
       await showStep(mine.at + 1);
-      if (past === mine && mine.playing) mine.playing = setTimeout(next, 900);
+      if (past === mine && mine.playing) mine.playing = setTimeout(next, mine.pace);
     };
     past.playing = setTimeout(next, 700);
   }

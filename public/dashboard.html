@@ -127,6 +127,7 @@
               <summary class="btn btn-ghost">More</summary>
               <div class="menu-list">
                 <button type="button" id="toggle-activity">Show activity</button>
+                <button type="button" id="open-catchup">Catch me up</button>
                 <button type="button" id="open-present">Present this board</button>
                 <button type="button" id="open-milestones">Milestones</button>
                 <button type="button" id="open-onboarding" data-editors>Client onboarding</button>
@@ -141,6 +142,7 @@
         </div>
         <div id="presenting-bar"></div>
         <div id="onboarding-bar"></div>
+        <div id="catchup-bar"></div>
         <div id="missed-bar"></div>
         <p class="notice" id="board-offline" role="status" hidden>Connection lost. Trying to reconnect…</p>
         <div class="segmented" id="board-views" role="group" aria-label="Show this board as" hidden>
@@ -480,10 +482,11 @@
           <select name="role"><option value="editor">Editor: can change cards</option><option value="viewer">Viewer: can only look</option></select>
         </label>
       </div>
-      <p class="muted small">They need an OnBoard account first.</p>
+      <p class="muted small">They need an OnBoard account first. When they open the board, OnBoard offers to catch them up.</p>
       <p class="error" data-form-error role="alert" hidden></p>
       <button type="submit" class="btn btn-primary">Add to board</button>
     </form>
+    <button type="button" class="link-plain" id="member-guide" hidden>Choose what new people see first</button>
     <button type="button" class="link-danger" id="leave-board" hidden>Leave this board</button>
   </dialog>
 
@@ -641,6 +644,22 @@
     </div>
   </dialog>
 
+  <!-- For someone who just joined a board -->
+  <dialog id="catchup-dialog" class="dialog catchup" aria-labelledby="catchup-title">
+    <form method="dialog" class="dialog-close"><button aria-label="Close">×</button></form>
+    <h2 id="catchup-title">Catch up</h2>
+    <div id="catchup-body"></div>
+    <details class="more" id="starter-box"><summary>Edit what new people see first</summary>
+      <form id="starter-form" class="form" novalidate>
+        <label><span>Note <span class="hint">(optional)</span></span><textarea name="note" rows="3" maxlength="1000" placeholder="What this project is for, how you work, who to ask."></textarea></label>
+        <label><span>Things to do first, one per line <span class="hint">(optional)</span></span><textarea name="items" rows="5" placeholder="Read the brief&#10;Join the Monday call&#10;Pick your first card"></textarea></label>
+        <p class="error" data-form-error role="alert" hidden></p>
+        <button type="submit" class="btn btn-primary">Save</button>
+        <p class="muted small">Each person ticks off their own copy. The owner is told when someone finishes. Boards you copy from this one keep it.</p>
+      </form>
+    </details>
+  </dialog>
+
   <dialog id="view-dialog" class="dialog dialog-small" aria-labelledby="view-title">
     <form method="dialog" class="dialog-close"><button aria-label="Close">×</button></form>
     <h2 id="view-title">Save this view</h2>
@@ -670,5 +689,6 @@
   <script src="/dashboard/insight.js"></script>
   <script src="/dashboard/tools.js"></script>
   <script src="/dashboard/onboarding.js"></script>
+  <script src="/dashboard/catchup.js"></script>
 </body>
 </html>

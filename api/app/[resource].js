@@ -28,6 +28,8 @@
    onboarding-send   POST { id, email }      (email it, or note that the link was copied)
    onboarding-step   POST { id, kind, title, message } | PATCH { id, requestId } (ask again after changes)
    onboarding-templates  GET | DELETE ?id=
+   catchup    GET ?board= | PATCH { boardId, item, done } or { boardId, ready }   (for people who just joined)
+   starter    POST { boardId, note, items }   (what new people see first, one item a line)
    start      DELETE                    (hide the getting-started list)
    milestones POST { boardId, name, date } | PATCH ?id= { name, date } | DELETE ?id=
    blocks     POST { cardId, blockerId, on }
@@ -85,6 +87,7 @@ import * as requests from '../../lib/requests.js';
 import * as plan from '../../lib/plan.js';
 import * as rules from '../../lib/rules.js';
 import * as insight from '../../lib/insight.js';
+import * as catchup from '../../lib/catchup.js';
 import * as connect from '../../lib/connect.js';
 import * as welcome from '../../lib/welcome.js';
 import { getPrefs, savePrefs, getStart, hideStart } from '../../lib/prefs.js';
@@ -210,6 +213,17 @@ const secured = {
   'GET rewind': async (user, request, query) => {
     const board = toId(query.get('board'));
     return json(query.has('step') ? await insight.rewindTo(user, board, toId(query.get('step'))) : { steps: await insight.rewindSteps(user, board) });
+  },
+  'GET catchup': async (user, request, query) => json(await catchup.getCatchup(user, toId(query.get('board')))),
+  'PATCH catchup': async (user, request) => {
+    const body = await readJson(request);
+    await catchup.updateCatchup(user, body, toId(body.boardId));
+    return ok();
+  },
+  'POST starter': async (user, request) => {
+    const body = await readJson(request);
+    await catchup.saveStarter(user, body, toId(body.boardId));
+    return ok();
   },
   'GET insight': async (user, request, query) => json(await insight.getInsight(user, toId(query.get('board')))),
   'POST present': async (user, request) => {
