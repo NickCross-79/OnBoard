@@ -12,12 +12,8 @@ try {
 } catch { /* storage is blocked */ }
 
 /* Nav */
-const nav = document.getElementById('nav');
 const menu = document.getElementById('menu');
 const menuBtn = document.getElementById('menu-btn');
-const onScroll = () => nav.classList.toggle('scrolled', window.scrollY > 8);
-window.addEventListener('scroll', onScroll, { passive: true });
-onScroll();
 function setMenu(open) {
   menu.classList.toggle('open', open);
   menuBtn.setAttribute('aria-expanded', open);
