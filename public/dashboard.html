@@ -277,6 +277,8 @@
           <form id="profile-form" class="form" novalidate>
             <label>Name<input type="text" name="name" autocomplete="name" maxlength="100" required /></label>
             <label>Email<input type="email" name="email" autocomplete="email" maxlength="254" required /></label>
+            <label id="email-password" hidden><span>Your password <span class="hint">(needed to change your email)</span></span><input type="password" name="password" autocomplete="current-password" /></label>
+            <div id="email-confirm" hidden><p class="small">To change your email, first confirm it's you.</p><button type="button" class="btn btn-ghost" data-google="confirm">Confirm with Google</button></div>
             <p class="error" data-form-error role="alert" hidden></p>
             <button type="submit" class="btn btn-primary">Save details</button>
           </form>

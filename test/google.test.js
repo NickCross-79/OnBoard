@@ -176,7 +176,11 @@ test('resetting a password removes a Google account with another email', async (
 test('an email whose account uses another Google account isn\'t opened', async () => {
   const p = person();
   await p.viaGoogle(who('first'));
-  await p.call('PATCH', 'profile', { name: 'First', email: 'wanted@gmail.com' });
+  const change = { name: 'First', email: 'wanted@gmail.com' };
+  assert.equal((await p.call('PATCH', 'profile', change)).status, 403);
+  assert.equal((await p.call('PATCH', 'profile', { name: 'Renamed', email: 'First@gmail.com' })).status, 200); // the same email
+  await p.viaGoogle(who('first'), { why: 'confirm' });
+  assert.equal((await p.call('PATCH', 'profile', change)).user.email, 'wanted@gmail.com');
   assert.equal((await person().viaGoogle(who('wanted'))).to, '/login?google=other');
 });
 

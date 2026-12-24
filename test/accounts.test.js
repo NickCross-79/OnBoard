@@ -101,3 +101,14 @@ test('deleting an account that has cards assigned to itself on its own board', a
   await people.editor.call('PATCH', `cards?id=${mine.id}`, { assigneeId: o.id });
   assert.equal((await o.call('DELETE', 'profile', { password: 'correct horse' })).status, 200);
 });
+
+test('changing your email takes your password', async () => {
+  const b = browser('10.0.0.31');
+  await b.call('POST', 'signup', { name: 'M', email: 'mover@example.com', password: 'correct horse' });
+  const change = { name: 'M', email: 'moved@example.com' };
+  assert.ok((await b.call('PATCH', 'profile', change)).details.password);
+  assert.ok((await b.call('PATCH', 'profile', { ...change, password: 'wrong' })).details.password);
+  assert.equal((await b.call('GET', 'session')).user.email, 'mover@example.com');
+  assert.equal((await b.call('PATCH', 'profile', { name: 'Em', email: 'Mover@example.com' })).user.name, 'Em'); // just the name
+  assert.equal((await b.call('PATCH', 'profile', { ...change, password: 'correct horse' })).user.email, 'moved@example.com');
+});

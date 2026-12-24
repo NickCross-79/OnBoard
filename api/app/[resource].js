@@ -13,7 +13,7 @@
               | GET → { on, email, hasPassword, confirmed } | DELETE { password } (disconnect it)
    google-callback  GET, where Google sends people back to
    google-connect   POST { password }   (after Google, for an email that already has an account)
-   profile    PATCH { name, email } | DELETE { password }
+   profile    PATCH { name, email, and password if the email changes } | DELETE { password }
    password   POST { currentPassword, newPassword, confirmPassword }
 
    boards     GET | POST { name, description, starterColumns, template or copyFrom } | PATCH ?id= | DELETE ?id=
@@ -174,7 +174,7 @@ const open = {
 
 /* Routes for signed-in users: (user, request, query) → Response. */
 const secured = {
-  'PATCH profile': async (user, request) => json({ user: publicUser(await updateProfile(user, await readJson(request))) }),
+  'PATCH profile': async (user, request) => json({ user: publicUser(await updateProfile(request, user, await readJson(request))) }),
   'DELETE profile': async (user, request) => {
     await deleteAccount(request, user, await readJson(request), stripe.stopPaying);
     return json({ ok: true }, 200, { 'set-cookie': clearedCookie(request) });

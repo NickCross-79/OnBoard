@@ -48,6 +48,8 @@ before(async () => {
   Object.assign(process.env, { STRIPE_SECRET_KEY: 'sk_test_x', STRIPE_WEBHOOK_SECRET: 'whsec_x', SITE_URL: 'https://onboard.test' });
   globalThis.fetch = fake;
   await old.call('GET', 'session'); // the first request with a key is when plans begin
+  // Sign-up times are kept to the second, so make sure everyone below clearly joined later.
+  await (await getDb()).query('UPDATE onboard_settings SET value = (now() - interval \'1 minute\')::text WHERE key = \'plans_test\'');
 });
 after(() => { globalThis.fetch = realFetch; delete process.env.STRIPE_SECRET_KEY; });
 beforeEach(() => { S.calls.length = 0; S.down = false; });

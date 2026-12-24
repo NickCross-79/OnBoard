@@ -1487,6 +1487,7 @@
 
   onSubmit($('#profile-form'), async (data) => {
     me = (await api('PATCH', 'profile', data)).user;
+    loadSettings();
     toast('Details saved.');
   });
 
