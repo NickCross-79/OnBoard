@@ -15,7 +15,7 @@ database. There's no build step.
 | `api/app/[resource].js` | The API. Every route is listed at the top of the file |
 | `public/privacy.html`, `terms.html` | Privacy policy and terms. Keep them true: update them when what's stored, how long, or who handles it changes |
 | `public/theme.js` | Light and dark mode, shared by both |
-| `lib/` | Accounts (`auth`), boards and cards (`boards`, `cards`), inbox and search (`inbox`), accepting cards and moving dates (`promises`), client requests (`requests`), client onboarding (`welcome`), catching up new teammates (`catchup`), files, milestones and blockers (`plan`), automations (`rules`), Rewind and forecasts (`insight`), time, import, export, forms and calendars (`connect`), emails (`alerts`), plans and limits (`billing`), payments (`stripe`), and what every change goes through (`core`) |
+| `lib/` | Accounts (`auth`), signing in with Google (`google`), boards and cards (`boards`, `cards`), inbox and search (`inbox`), accepting cards and moving dates (`promises`), client requests (`requests`), client onboarding (`welcome`), catching up new teammates (`catchup`), files, milestones and blockers (`plan`), automations (`rules`), Rewind and forecasts (`insight`), time, import, export, forms and calendars (`connect`), emails (`alerts`), plans and limits (`billing`), payments (`stripe`), and what every change goes through (`core`) |
 | `scripts/dev-server.js` | Local server |
 
 ## Run it locally
@@ -50,6 +50,7 @@ before it keeps working too. See `lib/schema.js`.
 | `DATABASE_URL` | **Required.** Postgres connection string. |
 | `RESEND_API_KEY`, `EMAIL_FROM` | Optional. Email through [Resend](https://resend.com): password resets, inbox alerts, the morning summary and client requests. Without both, "Forgot your password?" is hidden and no email is sent. |
 | `EMAIL_DAILY_LIMIT` | Optional. The most alert emails to send in a day. Defaults to 80, to stay under Resend's free limit. |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Optional. Shows "Continue with Google". Make a **Web application** client in Google Cloud, with `/api/app/google-callback` on your site as an authorized redirect URI. Without both, the button is hidden. |
 | `STRIPE_SECRET_KEY` | Optional. Turns on the Free and Pro plans, paid through [Stripe](https://stripe.com). Without it there are no plans or limits, and everyone has everything. See [Plans](#plans). |
 | `STRIPE_WEBHOOK_SECRET` | Needed with a live key. Proves that a message about a plan came from Stripe. |
 | `STRIPE_TAX` | Optional. `on` has Stripe work out and add tax. Set up Stripe Tax first. |

@@ -49,7 +49,7 @@ createServer(async (req, res) => {
         headers: { ...req.headers, 'x-forwarded-for': req.socket.remoteAddress },
         body: ['GET', 'HEAD'].includes(req.method) ? undefined : Buffer.concat(chunks),
       }));
-      res.writeHead(response.status, Object.fromEntries(response.headers));
+      res.writeHead(response.status, { ...Object.fromEntries(response.headers), ...(response.headers.has('set-cookie') && { 'set-cookie': response.headers.getSetCookie() }) });
       res.end(Buffer.from(await response.arrayBuffer()));
       return;
     }

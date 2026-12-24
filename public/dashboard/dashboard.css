@@ -125,6 +125,16 @@ textarea { resize: vertical; }
 .login-card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow); padding: 32px; }
 .login-card h1 { font-size: 1.45rem; margin-bottom: 4px; }
 .login-card > .btn { align-self: stretch; padding-block: 11px; }
+.google-btn { gap: 10px; background: #fff; border: 1px solid #747775; color: #1f1f1f; }
+.google-btn:hover { background: #f8f8f8; }
+.google-btn svg { width: 18px; height: 18px; flex: none; }
+[data-theme="dark"] .google-btn { background: #131314; border-color: #8e918f; color: #e3e3e3; }
+[data-theme="dark"] .google-btn:hover { background: #1f1f20; }
+.or { display: flex; align-items: center; gap: 12px; color: var(--mute); font-size: .9rem; }
+.or[hidden] { display: none; }
+.or::before, .or::after { content: ""; flex: 1; border-top: 1px solid var(--line); }
+[data-confirm] + .form { margin-top: 16px; }
+[data-confirm]:not(:empty) { display: grid; justify-items: start; gap: 10px; margin-top: 14px; }
 .login-switch { margin-top: 20px; text-align: center; color: var(--mute); }
 
 .login-switch.small { margin-top: 14px; }

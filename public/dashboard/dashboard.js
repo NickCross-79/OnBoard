@@ -199,6 +199,7 @@
      ═══════════════════════════════════════════════════════ */
   let resetToken = '';
   let canReset = false;
+  let connecting = ''; // an email that's waiting to be connected to Google
 
   // Tells the public site to show "Open dashboard". Not used for access.
   function rememberSignedIn(on) {
@@ -213,7 +214,8 @@
     const form = $(`[data-auth=${mode}]`);
     clearErrors(form);
     if (message) showErrors(form, { message });
-    $('#forgot-link').hidden = !canReset;
+    $$('[data-forgot]').forEach((a) => { a.hidden = !canReset; });
+    $('#connect-email').textContent = connecting;
     $('#signup-terms').hidden = mode !== 'signup';
     $('#forgot-sent').hidden = true;
     $('#login-switch').innerHTML = mode === 'signup'
@@ -221,12 +223,12 @@
       : mode === 'login'
         ? 'New to OnBoard? <a href="/signup" data-go="signup">Create an account</a>'
         : '<a href="/login" data-go="login">Back to log in</a>';
-    document.title = `${{ signup: 'Sign up', login: 'Log in' }[mode] || 'Reset password'} | OnBoard`;
+    document.title = `${{ signup: 'Sign up', login: 'Log in', connect: 'Connect Google' }[mode] || 'Reset password'} | OnBoard`;
     $('input', form).focus();
   }
 
   $('#login').addEventListener('click', (e) => {
-    const go = e.target.closest('[data-go], #forgot-link');
+    const go = e.target.closest('[data-go], [data-forgot]');
     if (!go || e.metaKey || e.ctrlKey) return;
     e.preventDefault();
     const mode = go.dataset.go || 'forgot';
@@ -239,6 +241,7 @@
   const enter = (user) => { $$('[data-auth]').forEach(f => f.reset()); startApp(user); };
   onSubmit(authForm('login'), async data => enter((await api('POST', 'login', data)).user));
   onSubmit(authForm('signup'), async data => enter((await api('POST', 'signup', data)).user));
+  onSubmit(authForm('connect'), async data => enter((await api('POST', 'google-connect', data)).user));
   onSubmit(authForm('forgot'), async (data) => { await api('POST', 'forgot', data); $('#forgot-sent').hidden = false; });
   onSubmit(authForm('reset'), async data => enter((await api('POST', 'reset', { ...data, token: resetToken })).user));
 
@@ -252,7 +255,7 @@
     // Don't leave one person's data on the page for the next.
     ['#board-list', '#task-list', '#inbox-list', '#team-list', '#all-activity', '#columns', '#board-timeline',
       '#checklist', '#comment-list', '#card-history', '#archive-list', '#label-list', '#search-results',
-      '#alt-view', '#file-list', '#request-list', '#time-list', '#rewind-bar', '#presenting-bar', '#missed-bar', '#locked-bar', '#plan-box', '#timer-chip'].forEach((s) => { $(s).innerHTML = ''; });
+      '#alt-view', '#file-list', '#request-list', '#time-list', '#rewind-bar', '#presenting-bar', '#missed-bar', '#locked-bar', '#plan-box', '#google-note', '#timer-chip'].forEach((s) => { $(s).innerHTML = ''; });
   }
 
   $('#logout').addEventListener('click', async () => {
@@ -1476,7 +1479,7 @@
      SETTINGS
      ═══════════════════════════════════════════════════════ */
   function loadSettings() {
-    ['#profile-form', '#password-form', '#delete-form'].forEach((s) => { $(s).reset(); clearErrors($(s)); });
+    ['#profile-form', '#password-form', '#delete-form', '#google-form'].forEach((s) => { $(s).reset(); clearErrors($(s)); });
     $('#profile-form').elements.name.value = me.name;
     $('#profile-form').elements.email.value = me.email;
     tell('settings');
@@ -1488,9 +1491,10 @@
   });
 
   onSubmit($('#password-form'), async (data) => {
+    const added = $('#password-form [data-has-password]').hidden;
     await api('POST', 'password', data);
-    $('#password-form').reset();
-    toast('Password changed. Other devices were logged out.');
+    loadSettings();
+    toast(`Password ${added ? 'added' : 'changed'}. Other devices were logged out.`);
   });
 
   onSubmit($('#delete-form'), async (data) => {
@@ -1537,11 +1541,14 @@
     try {
       const session = await api('GET', 'session');
       canReset = session.passwordReset;
+      connecting = session.connecting || '';
+      const google = window.OB.google.start(session.google);
       const leaving = session.user?.sample && ['/login', '/signup'].includes(path); // from the sample to an account
-      if (session.user && !leaving) { startApp(session.user); return; }
+      if (session.user && !leaving) { startApp(session.user); if (google) toast(google.text, !google.good); return; }
       if (path === '/sample') { await openSample(); return; }
       rememberSignedIn(false);
-      showAuth(path === '/signup' ? 'signup' : 'login');
+      if (google?.connect && connecting) { showAuth('connect'); return; }
+      showAuth(path === '/signup' ? 'signup' : 'login', google?.text);
     } catch (err) {
       showAuth(path === '/signup' ? 'signup' : 'login', err.message);
     }

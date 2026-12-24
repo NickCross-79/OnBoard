@@ -2,13 +2,17 @@
    Dashboard API — /api/app/<resource>
    One function handles every route (keeps the function count low).
 
-   session    GET                       → { user, passwordReset }
+   session    GET                       → { user, passwordReset, google, connecting }
    signup     POST { name, email, password }
    login      POST { email, password }
    sample     POST                      → { user, boardId }   (a visitor's own copy of the sample project, for a day)
    logout     POST
    forgot     POST { email }
    reset      POST { token, password }
+   google     POST { why: login, connect or confirm, password, next } → { url } of Google's page
+              | GET → { on, email, hasPassword, confirmed } | DELETE { password } (disconnect it)
+   google-callback  GET, where Google sends people back to
+   google-connect   POST { password }   (after Google, for an email that already has an account)
    profile    PATCH { name, email } | DELETE { password }
    password   POST { currentPassword, newPassword, confirmPassword }
 
@@ -86,6 +90,9 @@ import {
   register, login, sessionUser, sessionCookie, clearedCookie, requireUser, requireSameOrigin,
   updateProfile, changePassword, deleteAccount, requestReset, resetPassword, clearExpired,
 } from '../../lib/auth.js';
+import {
+  googleOn, startGoogle, finishGoogle, waitingToConnect, connectWithPassword, googleStatus, disconnectGoogle,
+} from '../../lib/google.js';
 import * as boards from '../../lib/boards.js';
 import * as cards from '../../lib/cards.js';
 import * as inbox from '../../lib/inbox.js';
@@ -111,15 +118,32 @@ const publicUser = ({ id, name, email, sample }) => ({ id, name, email, ...(samp
 const ok = () => json({ ok: true });
 const onCard = { liveCard: boards.liveCard, touch: cards.touch };
 
-async function signedIn(request, user, status = 200) {
-  return json({ user: publicUser(user) }, status, { 'set-cookie': await sessionCookie(request, user) });
+function withCookies(response, cookies) {
+  cookies.forEach(c => response.headers.append('set-cookie', c));
+  return response;
+}
+
+async function signedIn(request, user, status = 200, cookies = []) {
+  return withCookies(json({ user: publicUser(user) }, status), [await sessionCookie(request, user), ...cookies]);
 }
 
 /* Routes anyone can use. */
 const open = {
   'GET session': async (request) => {
     const user = await sessionUser(request);
-    return json({ user: user && publicUser(user), passwordReset: emailConfigured() });
+    return json({ user: user && publicUser(user), passwordReset: emailConfigured(), google: googleOn(), connecting: user ? undefined : await waitingToConnect(request) });
+  },
+  'POST google': async (request) => {
+    const { url, cookies } = await startGoogle(request, await readJson(request));
+    return withCookies(json({ url }), cookies);
+  },
+  'GET google-callback': async (request, query) => {
+    const { to, cookies } = await finishGoogle(request, query);
+    return withCookies(new Response(null, { status: 303, headers: { location: to, 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' } }), cookies);
+  },
+  'POST google-connect': async (request) => {
+    const { user, cookies } = await connectWithPassword(request, await readJson(request));
+    return signedIn(request, user, 200, cookies);
   },
   'POST signup': async request => signedIn(request, await register(request, await readJson(request)), 201),
   'POST login': async request => signedIn(request, await login(request, await readJson(request))),
@@ -152,10 +176,12 @@ const open = {
 const secured = {
   'PATCH profile': async (user, request) => json({ user: publicUser(await updateProfile(user, await readJson(request))) }),
   'DELETE profile': async (user, request) => {
-    await deleteAccount(user, await readJson(request), stripe.stopPaying);
+    await deleteAccount(request, user, await readJson(request), stripe.stopPaying);
     return json({ ok: true }, 200, { 'set-cookie': clearedCookie(request) });
   },
-  'POST password': async (user, request) => signedIn(request, await changePassword(user, await readJson(request))),
+  'GET google': async (user, request) => json(await googleStatus(request, user)),
+  'DELETE google': async (user, request) => { await disconnectGoogle(user, await readJson(request)); return ok(); },
+  'POST password': async (user, request) => signedIn(request, await changePassword(request, user, await readJson(request))),
 
   'GET boards': async (user) => {
     const [list, start] = await Promise.all([boards.listBoards(user), getStart(user)]);
@@ -276,7 +302,7 @@ const secured = {
 };
 
 // What an anonymous visitor in the sample project can't do: reach real people, or store files.
-const NOT_IN_SAMPLE = ['PATCH profile', 'DELETE profile', 'POST password', 'POST members', 'POST files', 'POST import', 'PATCH requests'];
+const NOT_IN_SAMPLE = ['DELETE google', 'PATCH profile', 'DELETE profile', 'POST password', 'POST members', 'POST files', 'POST import', 'PATCH requests'];
 
 const route = handle(async (request) => {
   const url = new URL(request.url);

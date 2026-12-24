@@ -21,20 +21,33 @@
 
       <form class="login-card form" data-auth="login" novalidate>
         <h1>Log in</h1>
+        <button type="button" class="btn google-btn" data-google="login" hidden><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>Continue with Google</button>
+        <p class="or" data-google-on hidden>or</p>
         <label>Email<input type="email" name="email" autocomplete="username" required /></label>
         <label>Password<input type="password" name="password" autocomplete="current-password" required /></label>
         <p class="error" data-form-error role="alert" hidden></p>
         <button type="submit" class="btn btn-primary">Log in</button>
-        <a href="#forgot" class="small" id="forgot-link" hidden>Forgot your password?</a>
+        <a href="#forgot" class="small" data-forgot hidden>Forgot your password?</a>
       </form>
 
       <form class="login-card form" data-auth="signup" novalidate hidden>
         <h1>Create your account</h1>
+        <button type="button" class="btn google-btn" data-google="login" hidden><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>Continue with Google</button>
+        <p class="or" data-google-on hidden>or</p>
         <label>Name<input type="text" name="name" autocomplete="name" maxlength="100" required /></label>
         <label>Email<input type="email" name="email" autocomplete="username" maxlength="254" required /></label>
         <label><span>Password <span class="hint">(at least 8 characters)</span></span><input type="password" name="password" autocomplete="new-password" required /></label>
         <p class="error" data-form-error role="alert" hidden></p>
         <button type="submit" class="btn btn-primary">Create account</button>
+      </form>
+
+      <form class="login-card form" data-auth="connect" novalidate hidden>
+        <h1>Connect Google</h1>
+        <p class="muted">There's already an OnBoard account for <strong id="connect-email"></strong>. Enter its password once, and you can log in with Google from now on.</p>
+        <label>OnBoard password<input type="password" name="password" autocomplete="current-password" required /></label>
+        <p class="error" data-form-error role="alert" hidden></p>
+        <button type="submit" class="btn btn-primary">Connect and log in</button>
+        <a href="#forgot" class="small" data-forgot hidden>Forgot your password?</a>
       </form>
 
       <form class="login-card form" data-auth="forgot" novalidate hidden>
@@ -269,14 +282,24 @@
           </form>
         </div>
         <div class="card settings-card">
-          <h2>Change password</h2>
-          <p class="muted small">This logs you out on every other device and browser.</p>
+          <h2 id="password-title">Change password</h2>
+          <p class="muted small" id="password-note">This logs you out on every other device and browser.</p>
+          <div data-confirm></div>
           <form id="password-form" class="form" novalidate>
-            <label>Current password<input type="password" name="currentPassword" autocomplete="current-password" required /></label>
+            <label data-has-password>Current password<input type="password" name="currentPassword" autocomplete="current-password" required /></label>
             <label><span>New password <span class="hint">(at least 8 characters)</span></span><input type="password" name="newPassword" autocomplete="new-password" required /></label>
             <label>Confirm new password<input type="password" name="confirmPassword" autocomplete="new-password" required /></label>
             <p class="error" data-form-error role="alert" hidden></p>
             <button type="submit" class="btn btn-primary">Change password</button>
+          </form>
+        </div>
+        <div class="card settings-card" id="google-card" hidden>
+          <h2>Google</h2>
+          <p class="muted" id="google-note"></p>
+          <form id="google-form" class="form" novalidate>
+            <label>Your OnBoard password<input type="password" name="password" autocomplete="current-password" required /></label>
+            <p class="error" data-form-error role="alert" hidden></p>
+            <button type="submit" class="btn"></button>
           </form>
         </div>
         <div class="card settings-card">
@@ -297,8 +320,9 @@
         <div class="card settings-card">
           <h2>Delete account</h2>
           <p class="muted small">This permanently deletes your account and every board you own, including for the people you share them with.</p>
+          <div data-confirm></div>
           <form id="delete-form" class="form" novalidate>
-            <label>Your password<input type="password" name="password" autocomplete="current-password" required /></label>
+            <label data-has-password>Your password<input type="password" name="password" autocomplete="current-password" required /></label>
             <p class="error" data-form-error role="alert" hidden></p>
             <button type="submit" class="btn btn-danger">Delete my account</button>
           </form>
@@ -712,6 +736,7 @@
   <script src="/dashboard/insight.js"></script>
   <script src="/dashboard/tools.js"></script>
   <script src="/dashboard/plan.js"></script>
+  <script src="/dashboard/google.js"></script>
   <script src="/dashboard/onboarding.js"></script>
   <script src="/dashboard/catchup.js"></script>
 </body>
