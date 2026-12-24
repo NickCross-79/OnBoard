@@ -9,13 +9,13 @@ database. There's no build step.
 
 | Path | What it is |
 | --- | --- |
-| `public/index.html`, `style.css`, `main.js` | Public site |
+| `public/index.html`, `pricing.html`, `style.css`, `main.js` | Public site |
 | `public/dashboard.html`, `dashboard/` | Dashboard (also serves `/login`, `/signup` and `/reset-password`) |
 | `public/request.html`, `welcome.html`, `form.html`, `guest.js` | Pages for people without an account: a client's reply, a new client's onboarding, and a board's intake form |
 | `api/app/[resource].js` | The API. Every route is listed at the top of the file |
 | `public/privacy.html`, `terms.html` | Privacy policy and terms. Keep them true: update them when what's stored, how long, or who handles it changes |
 | `public/theme.js` | Light and dark mode, shared by both |
-| `lib/` | Accounts (`auth`), boards and cards (`boards`, `cards`), inbox and search (`inbox`), accepting cards and moving dates (`promises`), client requests (`requests`), client onboarding (`welcome`), catching up new teammates (`catchup`), files, milestones and blockers (`plan`), automations (`rules`), Rewind and forecasts (`insight`), time, import, export, forms and calendars (`connect`), emails (`alerts`), and what every change goes through (`core`) |
+| `lib/` | Accounts (`auth`), boards and cards (`boards`, `cards`), inbox and search (`inbox`), accepting cards and moving dates (`promises`), client requests (`requests`), client onboarding (`welcome`), catching up new teammates (`catchup`), files, milestones and blockers (`plan`), automations (`rules`), Rewind and forecasts (`insight`), time, import, export, forms and calendars (`connect`), emails (`alerts`), plans and limits (`billing`), payments (`stripe`), and what every change goes through (`core`) |
 | `scripts/dev-server.js` | Local server |
 
 ## Run it locally
@@ -50,10 +50,22 @@ before it keeps working too. See `lib/schema.js`.
 | `DATABASE_URL` | **Required.** Postgres connection string. |
 | `RESEND_API_KEY`, `EMAIL_FROM` | Optional. Email through [Resend](https://resend.com): password resets, inbox alerts, the morning summary and client requests. Without both, "Forgot your password?" is hidden and no email is sent. |
 | `EMAIL_DAILY_LIMIT` | Optional. The most alert emails to send in a day. Defaults to 80, to stay under Resend's free limit. |
+| `STRIPE_SECRET_KEY` | Optional. Turns on the Free and Pro plans, paid through [Stripe](https://stripe.com). Without it there are no plans or limits, and everyone has everything. See [Plans](#plans). |
+| `STRIPE_WEBHOOK_SECRET` | Needed with a live key. Proves that a message about a plan came from Stripe. |
+| `STRIPE_TAX` | Optional. `on` has Stripe work out and add tax. Set up Stripe Tax first. |
 | `SITE_URL` | Optional. Public address used in emails, client links, forms and calendars. Defaults to the Vercel production domain. |
 
 Preview deployments use whichever database their `DATABASE_URL` points to. Set
 the variable for Production only if previews shouldn't touch real data.
+
+## Plans
+
+Everything on a board follows its owner's plan. Limits and prices are at the top of `lib/billing.js`; change `public/pricing.html` and the terms with them.
+
+1. In Stripe, copy a secret key (`sk_test_...` for a sandbox, `sk_live_...` for real payments) into `STRIPE_SECRET_KEY`. The product, prices and plan page are made in Stripe the first time they're needed.
+2. Under **Workbench → Webhooks**, add the address `/api/app/stripe` on your site for `checkout.session.completed` and every `customer.subscription.*` event. Put its signing secret in `STRIPE_WEBHOOK_SECRET`.
+
+Test and live plans are kept apart, so nothing from testing carries over. People who signed up before plans were turned on keep everything for 30 days, counted separately for test and live.
 
 ## How it stays in sync
 

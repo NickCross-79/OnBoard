@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OnBoard pricing: free, or $19 a month for everyone</title>
+  <script src="/theme.js"></script>
+  <meta name="description" content="Free for up to three boards with as many people as you like. Pro is one flat price of $19 a month, however many teammates and clients you add." />
+  <link rel="canonical" href="https://onboard.seventhlayer.ca/pricing" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="OnBoard" />
+  <meta property="og:title" content="OnBoard pricing: free, or $19 a month for everyone" />
+  <meta property="og:description" content="Free for up to three boards with as many people as you like. Pro is one flat price of $19 a month, however many teammates and clients you add." />
+  <meta property="og:url" content="https://onboard.seventhlayer.ca/pricing" />
+  <meta property="og:image" content="https://onboard.seventhlayer.ca/assets/og-image.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="The headline, above a new teammate's welcome page and the board it plays back" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400..700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <a href="#main" class="skip">Skip to content</a>
+
+  <header class="nav" id="nav">
+    <div class="wrap nav-inner">
+      <a href="/" class="brand"><svg class="mark" viewBox="0 0 26 24" fill="currentColor" aria-hidden="true"><path d="M0 0h7v24H0zM9.5 0h7v16h-7zM19 0h7v8h-7z"/></svg>OnBoard</a>
+      <button type="button" class="theme-btn" data-theme-toggle aria-label="Switch theme">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="moon" d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7z"/><g class="sun"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></g></svg>
+      </button>
+      <button type="button" class="menu-btn" id="menu-btn" aria-expanded="false" aria-controls="menu">Menu</button>
+      <div class="menu" id="menu">
+        <nav aria-label="Main">
+          <a href="/#teammates">For teammates</a>
+          <a href="/#clients">For clients</a>
+          <a href="/#board">The board</a>
+          <a href="/pricing" aria-current="page">Pricing</a>
+          <a href="/#questions">Questions</a>
+        </nav>
+        <div class="nav-actions" data-signed-out>
+          <a href="/login" class="btn btn-ghost btn-small nav-login">Log in</a>
+          <a href="/signup" class="btn btn-primary btn-small">Sign up</a>
+        </div>
+        <div class="nav-actions" data-signed-in hidden>
+          <a href="/dashboard" class="btn btn-primary btn-small">Open dashboard</a>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main id="main" class="frame">
+    <section class="hero cell">
+      <h1>One price, however many people you add.</h1>
+      <p class="lead">Only the person who owns the boards needs a plan. Teammates and clients never pay.</p>
+    </section>
+
+    <section class="split even plans">
+      <div class="cell">
+        <h2>Free</h2>
+        <p class="price"><strong>$0</strong></p>
+        <p>For a project or two, with as many people as you like.</p>
+        <a href="/signup" class="btn btn-ghost" data-signed-out>Create a free account</a>
+        <a href="/dashboard" class="btn btn-ghost" data-signed-in hidden>Open your dashboard</a>
+      </div>
+      <div class="cell">
+        <h2>Pro</h2>
+        <p class="price"><strong>$19</strong> a month, or $190 a year</p>
+        <p>For people who take on clients and projects all the time.</p>
+        <a href="/signup" class="btn btn-primary" data-signed-out>Try Pro free for 14 days</a>
+        <a href="/dashboard#settings" class="btn btn-primary" data-signed-in hidden>See your plan</a>
+        <p class="small">No card needed for the trial. It starts from Settings, once you have an account.</p>
+      </div>
+    </section>
+
+    <section class="cell">
+      <table class="compare">
+        <caption>What's in each plan</caption>
+        <thead><tr><td></td><th scope="col">Free</th><th scope="col">Pro</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">People</th><td>Unlimited</td><td>Unlimited</td></tr>
+          <tr><th scope="row">Boards you own</th><td>3</td><td>Unlimited</td></tr>
+          <tr><th scope="row">Client onboardings open at once</th><td>1</td><td>Unlimited</td></tr>
+          <tr><th scope="row">Onboarding for new teammates</th><td>Yes</td><td>Yes</td></tr>
+          <tr><th scope="row">List, calendar and timeline views, milestones and time tracking</th><td>Yes</td><td>Yes</td></tr>
+          <tr><th scope="row">Trello import and spreadsheet export</th><td>Yes</td><td>Yes</td></tr>
+          <tr><th scope="row">Rewind</th><td>Last 30 days</td><td>Since the board began</td></tr>
+          <tr><th scope="row">Finish-date forecasts</th><td>No</td><td>Yes</td></tr>
+          <tr><th scope="row">Automations</th><td>No</td><td>Yes</td></tr>
+          <tr><th scope="row">Intake forms</th><td>No</td><td>Yes</td></tr>
+          <tr><th scope="row">File storage</th><td>100 MB</td><td>5 GB</td></tr>
+        </tbody>
+      </table>
+      <p class="compare-note">Prices are in Canadian dollars, plus any tax that applies.</p>
+    </section>
+
+    <section class="split">
+      <div class="cell"><h2>Questions about paying</h2></div>
+      <div class="cell faq">
+        <details><summary>Who pays on a shared board?</summary><p>Its owner. If they have Pro, everyone on the board gets what Pro adds there. Nobody else needs a plan.</p></details>
+        <details><summary>What happens when a trial or plan ends?</summary><p>You move to the free plan, and nothing is deleted. If you own more than three boards, the ones changed least recently become view-only. Automations and intake forms pause and keep their settings. It all comes back if you choose Pro again.</p></details>
+        <details><summary>Can I cancel at any time?</summary><p>Yes, from Settings. You keep Pro until the end of the month or year you've paid for, and you won't be charged again.</p></details>
+        <details><summary>Do my clients see any of this?</summary><p>No. A client's page keeps working whatever plan you're on, and they can always finish what you asked them for.</p></details>
+        <details><summary>How do I pay?</summary><p>By card, on a page run by Stripe. OnBoard never sees your card number.</p></details>
+      </div>
+    </section>
+
+    <section class="closing cell">
+      <h2>Get your next project on board.</h2>
+      <div class="actions" data-signed-out><a href="/signup" class="btn btn-primary">Create a free account</a><a href="/sample" class="btn btn-ghost" rel="nofollow">Try a sample project</a></div>
+      <div class="actions" data-signed-in hidden><a href="/dashboard" class="btn btn-primary">Open your dashboard</a></div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap footer-inner">
+      <a href="/" class="brand"><svg class="mark" viewBox="0 0 26 24" fill="currentColor" aria-hidden="true"><path d="M0 0h7v24H0zM9.5 0h7v16h-7zM19 0h7v8h-7z"/></svg>OnBoard</a>
+      <nav aria-label="Footer">
+        <a href="/#teammates">For teammates</a><a href="/#clients">For clients</a><a href="/#board">The board</a><a href="/pricing">Pricing</a><a href="/#questions">Questions</a>
+        <a href="/login">Log in</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="mailto:contact@seventhlayer.ca">Contact</a>
+      </nav>
+      <p>Made by <a href="https://seventhlayer.ca">Seventh Layer</a></p>
+    </div>
+  </footer>
+
+  <script src="/main.js" defer></script>
+</body>
+</html>

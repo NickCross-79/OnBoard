@@ -41,10 +41,11 @@
     r.time.forEach((t) => { if (!people.some(p => p.userId === t.userId)) people.push({ userId: t.userId, open: 0, overdue: 0, week: 0, asked: 0 }); });
     const most = Math.max(1, ...people.map(p => p.open));
 
-    const finish = !r.open ? '<p class="big">Everything is done</p>'
+    const pro = f.needsPro ? `<p class="big">Forecasts are part of Pro</p><p class="muted">OnBoard plays out the rest of the board 2,000 times, at the pace your team really works, and gives you a likely date and a safe one.</p>${board.board.role === 'owner' ? '<p><a href="#settings" class="btn btn-ghost">See plans</a></p>' : ''}` : null;
+    const finish = pro || (!r.open ? '<p class="big">Everything is done</p>'
       : f.enough ? `<p class="big">${esc(range(f))}</p><p class="muted">If the team keeps working at its recent pace, ${plural(r.open, 'open card')} will likely be done by the first date. The second is safer: 85 of 100 simulations finished by then.</p>
         <p class="muted small">Based on ${plural(f.finished, 'card')} finished in the last ${plural(f.days, 'day')}. It assumes cards are about the same size and no new ones are added.</p>`
-        : `<p class="big">Not enough to go on yet</p><p class="muted">A forecast needs a week of history and ${f.needed} finished cards. So far: ${plural(f.finished, 'card')} in ${plural(f.days, 'day')}.</p>`;
+        : `<p class="big">Not enough to go on yet</p><p class="muted">A forecast needs a week of history and ${f.needed} finished cards. So far: ${plural(f.finished, 'card')} in ${plural(f.days, 'day')}.</p>`);
 
     alt.innerHTML = `<div class="insight">
       <section class="card wide"><h2>When will it be done?</h2>${finish}
@@ -86,9 +87,10 @@
     if (past) { closeRewind(); if (!only) return; }
     const { boardId } = window.OB;
     let steps = only;
-    if (!only) try { ({ steps } = await api('GET', `rewind?board=${boardId}`)); } catch (err) { toast(err.message, true); return; }
+    let limitedTo = null;
+    if (!only) try { ({ steps, limitedTo } = await api('GET', `rewind?board=${boardId}`)); } catch (err) { toast(err.message, true); return; }
     if (window.OB.boardId !== boardId) return;
-    if (!steps.length) { toast('There\'s nothing to rewind yet. Changes are recorded from now on.'); return; }
+    if (!steps.length) { toast(limitedTo ? `Nothing changed in the last ${limitedTo} days. Pro goes back to the start.` : 'There\'s nothing to rewind yet. Changes are recorded from now on.'); return; }
     const first = steps.findIndex(s => (from ? s.id >= from : s.id === showing));
     past = { steps, at: first >= 0 ? first : steps.length - 1, cache: new Map(), playing: null, pace: only ? 3200 : 900 };
     window.OB.pause(true);
@@ -100,7 +102,8 @@
         <button type="button" class="btn btn-primary" data-play>Play</button>
         <button type="button" class="btn btn-ghost" data-step="1" aria-label="One change forward">→</button></div>
       <input type="range" min="0" max="${steps.length - 1}" value="${past.at}" aria-label="Moment in this board's history" />
-      <p id="rewind-when" role="status"></p><button type="button" class="btn btn-ghost" data-now>Back to now</button></div>`;
+      <p id="rewind-when" role="status"></p><button type="button" class="btn btn-ghost" data-now>Back to now</button>
+      ${limitedTo ? `<p class="rewind-limit muted small">The free plan goes back ${limitedTo} days. Pro goes back to the start of the board.</p>` : ''}</div>`;
     await showStep(past.at);
     if (from && first >= 0) play();
   }

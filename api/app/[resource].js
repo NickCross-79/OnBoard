@@ -57,6 +57,12 @@
    activity   GET                       → recent changes on all your boards
    prefs      GET | PATCH { emailAlerts, emailDaily }
 
+   plan       GET                       → { on, pro, why, until, usage, limits, prices }
+   trial      POST                      → Pro for 14 days, once
+   checkout   POST { every: month or year }  → { url } of Stripe's payment page
+   portal     POST                      → { url } of Stripe's page for managing a plan
+   An answer of 402 means the plan of whoever owns the board does not cover it, and `own` says if that is you
+
    For clients, using the token in their link:
    request-view    POST { token }
    request-file    POST { token, id }
@@ -72,6 +78,7 @@
    form-view       POST { token }
    form-send       POST { token, name, email, title, details }
 
+   stripe     POST, called by Stripe when a plan changes
    daily      GET, called once a day by Vercel (see vercel.json)
    ═══════════════════════════════════════════════════════════ */
 
@@ -91,6 +98,8 @@ import * as insight from '../../lib/insight.js';
 import * as catchup from '../../lib/catchup.js';
 import * as connect from '../../lib/connect.js';
 import * as welcome from '../../lib/welcome.js';
+import { getPlan, startPlans, startTrial, remindTrials } from '../../lib/billing.js';
+import * as stripe from '../../lib/stripe.js';
 import { getPrefs, savePrefs, getStart, hideStart } from '../../lib/prefs.js';
 import { runDaily } from '../../lib/alerts.js';
 import { startSample, deleteOldSamples } from '../../lib/sample.js';
@@ -134,7 +143,8 @@ const open = {
   'POST form-view': async request => json(await connect.viewForm(await readJson(request))),
   'POST form-send': async (request) => { await connect.sendForm(request, await readJson(request)); return ok(); },
   'GET calendar': async (request, query) => connect.calendarFeed(query.get('key')),
-  'GET daily': async () => json(await runDaily(new Date(), welcome.remindClients, async () => { await deleteOldSamples(); await clearExpired(); })),
+  'GET daily': async () => json(await runDaily(new Date(), async (pause) => { await welcome.remindClients(pause); await remindTrials(pause); }, async () => { await deleteOldSamples(); await clearExpired(); })),
+  'POST stripe': async (request) => { await stripe.webhook(request); return ok(); },
   'POST reset': async request => signedIn(request, await resetPassword(request, await readJson(request))),
 };
 
@@ -142,7 +152,7 @@ const open = {
 const secured = {
   'PATCH profile': async (user, request) => json({ user: publicUser(await updateProfile(user, await readJson(request))) }),
   'DELETE profile': async (user, request) => {
-    await deleteAccount(user, await readJson(request));
+    await deleteAccount(user, await readJson(request), stripe.stopPaying);
     return json({ ok: true }, 200, { 'set-cookie': clearedCookie(request) });
   },
   'POST password': async (user, request) => signedIn(request, await changePassword(user, await readJson(request))),
@@ -220,7 +230,7 @@ const secured = {
 
   'GET rewind': async (user, request, query) => {
     const board = toId(query.get('board'));
-    return json(query.has('step') ? await insight.rewindTo(user, board, toId(query.get('step'))) : { steps: await insight.rewindSteps(user, board) });
+    return json(query.has('step') ? await insight.rewindTo(user, board, toId(query.get('step'))) : await insight.rewindSteps(user, board));
   },
   'GET catchup': async (user, request, query) => json(await catchup.getCatchup(user, toId(query.get('board')))),
   'PATCH catchup': async (user, request) => {
@@ -251,6 +261,11 @@ const secured = {
   'POST calendar': async user => json({ url: await connect.newCalendar(user) }, 201),
   'DELETE calendar': async (user) => { await connect.stopCalendar(user); return ok(); },
 
+  'GET plan': async (user) => { await stripe.refreshPlan(user); return json(await getPlan(user)); },
+  'POST trial': async (user) => { await startTrial(user); return json(await getPlan(user)); },
+  'POST checkout': async (user, request) => json({ url: await stripe.checkout(user, await readJson(request), new URL(request.url).origin) }),
+  'POST portal': async (user, request) => json({ url: await stripe.portal(user, new URL(request.url).origin) }),
+
   'GET prefs': async user => json({ ...await getPrefs(user), emailWorks: emailConfigured() }),
   'PATCH prefs': async (user, request) => json(await savePrefs(user, await readJson(request))),
   'GET tasks': async user => json({ tasks: await boards.myTasks(user) }),
@@ -267,6 +282,7 @@ const route = handle(async (request) => {
   const url = new URL(request.url);
   const key = `${request.method} ${url.pathname.replace(/\/+$/, '').split('/').pop()}`;
   requireSameOrigin(request);
+  await startPlans();
   if (Object.hasOwn(open, key)) return open[key](request, url.searchParams);
   if (!Object.hasOwn(secured, key)) throw new HttpError(404, 'Not found.');
   const user = await requireUser(request);

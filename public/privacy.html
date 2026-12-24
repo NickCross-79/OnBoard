@@ -43,6 +43,7 @@
         <li>what you put on boards: cards, comments, files, dates, time entries and so on</li>
         <li>a record of the changes you make on a board, and when you last had it open</li>
         <li>your settings, such as which emails you want</li>
+        <li>if you pay for Pro: which plan you have, when it renews or ends, and a reference to your record at Stripe. You enter your card on Stripe's page, so we never see or store the number</li>
       </ul>
       <p><strong>If someone sends you a link:</strong> the name and email address they entered for you, and the answers, approvals and files you send back. If you fill in a request form, that includes the name and email address you enter.</p>
       <p><strong>If you try the sample project:</strong> what you type into your copy. We don't ask who you are.</p>
@@ -60,7 +61,7 @@
         <li><strong>People on the same board</strong> can see your name, your email address, and what you do on that board.</li>
         <li><strong>Clients</strong> see only what's on the page they were sent.</li>
         <li><strong>Anyone with a private link</strong> can open it. That covers client pages, request forms and calendar addresses, so share them with care.</li>
-        <li><strong>Companies that help us run OnBoard</strong> handle information for us: Vercel (hosting), Neon (the database, including files), Resend (sending email) and Cloudflare (our domain, and email sent to us). Pages also load their typeface from Google Fonts, which means Google receives your IP address.</li>
+        <li><strong>Companies that help us run OnBoard</strong> handle information for us: Vercel (hosting), Neon (the database, including files), Resend (sending email), Stripe (payments, if you buy Pro) and Cloudflare (our domain, and email sent to us). Pages also load their typeface from Google Fonts, which means Google receives your IP address.</li>
         <li><strong>Authorities,</strong> if the law requires it.</li>
       </ul>
       <p>If OnBoard is ever sold or moved to another company, your information would move with it under the same promises, and we'd tell you first.</p>
@@ -69,6 +70,7 @@
       <h2>How long we keep it</h2>
       <ul>
         <li><strong>Your account and boards:</strong> until you delete them. Deleting your account also deletes the boards you own and everything on them.</li>
+        <li><strong>Payments:</strong> deleting your account cancels Pro. Stripe and we keep records of past payments for as long as tax and accounting law requires.</li>
         <li><strong>Boards other people own:</strong> your comments stay after you delete your account, marked “Former member”. Your name can also remain in what others wrote and in descriptions of past changes.</li>
         <li><strong>Deleted cards:</strong> a board's history keeps earlier versions of its cards, so it can be played back. That history is deleted with the board.</li>
         <li><strong>What a client sends:</strong> until the board, or the card it's on, is deleted.</li>
@@ -97,7 +99,7 @@
     <div class="wrap footer-inner">
       <a href="/" class="brand"><svg class="mark" viewBox="0 0 26 24" fill="currentColor" aria-hidden="true"><path d="M0 0h7v24H0zM9.5 0h7v16h-7zM19 0h7v8h-7z"/></svg>OnBoard</a>
       <nav aria-label="Footer">
-        <a href="/#teammates">For teammates</a><a href="/#clients">For clients</a><a href="/#board">The board</a><a href="/#questions">Questions</a>
+        <a href="/#teammates">For teammates</a><a href="/#clients">For clients</a><a href="/#board">The board</a><a href="/pricing">Pricing</a><a href="/#questions">Questions</a>
         <a href="/login">Log in</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="mailto:contact@seventhlayer.ca">Contact</a>
       </nav>
       <p>Made by <a href="https://seventhlayer.ca">Seventh Layer</a></p>

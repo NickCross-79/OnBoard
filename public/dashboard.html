@@ -147,6 +147,7 @@
             </details>
           </div>
         </div>
+        <div id="locked-bar"></div>
         <div id="presenting-bar"></div>
         <div id="onboarding-bar"></div>
         <div id="catchup-bar"></div>
@@ -251,8 +252,12 @@
         <div class="view-head">
           <div>
             <h1>Settings</h1>
-            <p class="muted">Your account details and password.</p>
+            <p class="muted">Your account, emails and calendar.</p>
           </div>
+        </div>
+        <div class="card settings-card" id="plan-card" hidden>
+          <h2>Plan</h2>
+          <div id="plan-box" aria-live="polite"></div>
         </div>
         <div class="card settings-card">
           <h2>Your details</h2>
@@ -550,6 +555,7 @@
   <dialog id="rules-dialog" class="dialog" aria-labelledby="rules-title">
     <form method="dialog" class="dialog-close"><button aria-label="Close">×</button></form>
     <h2 id="rules-title">Automations</h2>
+    <div class="pro-note" id="rules-pro" hidden><p><strong>Automations are part of Pro.</strong> <span class="muted">Any listed here are paused, and start again when this board's owner is on Pro.</span></p><a href="#settings" class="btn btn-ghost" data-plans>See plans</a></div>
     <ul class="label-list" id="rule-list"></ul>
     <form id="rule-form" class="form" novalidate>
       <h3>Add an automation</h3>
@@ -571,6 +577,7 @@
   <dialog id="form-dialog" class="dialog" aria-labelledby="form-dialog-title">
     <form method="dialog" class="dialog-close"><button aria-label="Close">×</button></form>
     <h2 id="form-dialog-title">Intake form</h2>
+    <div class="pro-note" id="form-pro" hidden><p><strong>Intake forms are part of Pro.</strong> <span class="muted">It's a public page where anyone can send you work, and each message becomes a card.</span></p><a href="#settings" class="btn btn-ghost" data-plans>See plans</a></div>
     <form id="intake-form" class="form" novalidate>
       <p class="muted">A public page where anyone can send you work. Each message becomes a card.</p>
       <label>Title<input type="text" name="title" maxlength="120" required /></label>
@@ -687,6 +694,15 @@
     </div>
   </dialog>
 
+  <dialog id="plan-dialog" class="dialog dialog-small" aria-labelledby="plan-title">
+    <h2 id="plan-title">That needs Pro</h2>
+    <p class="muted" id="plan-text"></p>
+    <div class="dialog-actions">
+      <button type="button" class="btn btn-primary" id="plan-go">See plans</button>
+      <button type="button" class="btn btn-ghost" id="plan-close">Not now</button>
+    </div>
+  </dialog>
+
   <div class="toast" id="toast" role="status" aria-live="polite" hidden><span></span><button type="button" hidden></button></div>
 
   <script src="/vendor/sortable.min.js"></script>
@@ -695,6 +711,7 @@
   <script src="/dashboard/views.js"></script>
   <script src="/dashboard/insight.js"></script>
   <script src="/dashboard/tools.js"></script>
+  <script src="/dashboard/plan.js"></script>
   <script src="/dashboard/onboarding.js"></script>
   <script src="/dashboard/catchup.js"></script>
 </body>

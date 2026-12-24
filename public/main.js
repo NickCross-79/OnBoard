@@ -103,6 +103,7 @@ document.addEventListener('keydown', (e) => {
   let timer;
 
   const make = (tag, className, text) => Object.assign(document.createElement(tag), { className, textContent: text });
+  if (!list) return; // only the homepage has it
   list.append(...story.map(([when, what]) => {
     const li = document.createElement('li');
     const button = make('button', '', '');

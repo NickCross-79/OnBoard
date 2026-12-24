@@ -202,6 +202,20 @@ h3 { font-size: 1.05rem; font-weight: 600; letter-spacing: -.02em; }
 .faq details[open] summary::after { content: '−'; }
 .faq p { padding-bottom: 18px; color: var(--mute); max-width: 60ch; }
 
+.split.plans > .cell { align-items: flex-start; justify-content: flex-start; }
+.plans h2 { font-size: 1.45rem; letter-spacing: -.04em; }
+.price { color: var(--mute); }
+.plans .price strong { margin-right: 4px; color: var(--text); font-size: 3rem; font-weight: 600; letter-spacing: -.055em; line-height: 1.2; }
+.plans .btn { margin-top: 26px; }
+.plans .small { font-size: .9rem; }
+.compare { width: 100%; border-collapse: collapse; }
+.compare caption { padding-bottom: 20px; text-align: left; font-size: 1.45rem; font-weight: 600; letter-spacing: -.04em; }
+.compare th, .compare td { padding: 13px 16px 13px 0; border-top: 1px solid var(--line); text-align: left; font-weight: 400; vertical-align: top; }
+.compare thead :is(th, td) { border: 0; font-weight: 600; }
+.compare tbody td { width: 25%; color: var(--mute); }
+.compare tbody td:last-child { color: var(--text); }
+.compare-note { margin-top: 18px; color: var(--mute); font-size: .92rem; }
+
 .closing { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 28px; padding-block: clamp(56px, 7vw, 88px); background: var(--sunken); }
 .footer { padding-block: 32px; }
 .footer-inner { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 36px; }

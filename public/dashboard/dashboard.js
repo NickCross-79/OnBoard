@@ -38,6 +38,7 @@
       signedOut();
       showAuth('login', 'You\'ve been logged out. Please log in again.');
     }
+    if (res.status === 402) needPlan(data.error, data.own);
     if (!res.ok) throw new ApiError(data.error || 'Something went wrong. Please try again.', res.status, data.details);
     return data;
   }
@@ -46,6 +47,7 @@
   let toastTimer;
   /** `action` is an optional button: { label, run }. */
   function toast(msg, isError = false, action = null) {
+    if (isError && $('#plan-dialog').open) return; // it already says why
     const el = $('#toast');
     const btn = $('button', el);
     $('span', el).textContent = msg;
@@ -90,6 +92,18 @@
     bad.forEach(el => el.setAttribute('aria-invalid', 'true'));
     bad[0]?.focus();
   }
+
+  /** Something the board owner's plan doesn't cover. `own`: whether that's the person looking. */
+  function needPlan(text, own) {
+    $('#plan-text').textContent = text;
+    $('#plan-go').hidden = !own;
+    if (!$('#plan-dialog').open) $('#plan-dialog').showModal();
+  }
+  $('#plan-go').addEventListener('click', () => {
+    $$('dialog[open]').forEach(d => d.close());
+    location.hash = 'settings';
+  });
+  $('#plan-close').addEventListener('click', () => $('#plan-dialog').close());
 
   /** Ask before something that can't be undone. Resolves to true or false. */
   function confirmFirst(title, text, action) {
@@ -238,7 +252,7 @@
     // Don't leave one person's data on the page for the next.
     ['#board-list', '#task-list', '#inbox-list', '#team-list', '#all-activity', '#columns', '#board-timeline',
       '#checklist', '#comment-list', '#card-history', '#archive-list', '#label-list', '#search-results',
-      '#alt-view', '#file-list', '#request-list', '#time-list', '#rewind-bar', '#presenting-bar', '#missed-bar', '#timer-chip'].forEach((s) => { $(s).innerHTML = ''; });
+      '#alt-view', '#file-list', '#request-list', '#time-list', '#rewind-bar', '#presenting-bar', '#missed-bar', '#locked-bar', '#plan-box', '#timer-chip'].forEach((s) => { $(s).innerHTML = ''; });
   }
 
   $('#logout').addEventListener('click', async () => {
@@ -312,7 +326,7 @@
     const shown = boards.filter(b => boardFilter === 'all' || (b.role === 'owner') === (boardFilter === 'mine'));
     $('#board-list').innerHTML = shown.map(b => `
       <a class="item board-item" href="#board/${b.id}">
-        <span><span class="item-title">${esc(b.name)}</span>${b.description ? `<br /><span class="item-sub">${esc(b.description)}</span>` : ''}</span>
+        <span><span class="item-title">${esc(b.name)}</span>${b.locked ? ' <span class="badge amber">View only</span>' : ''}${b.description ? `<br /><span class="item-sub">${esc(b.description)}</span>` : ''}</span>
         ${roleBadge(b.role)}
         ${avatars(b.members)}
         <span class="item-meta">${plural(b.cardCount, 'card')}<span>${esc(ago(b.updatedAt))}</span></span>
@@ -386,7 +400,7 @@
   let paused = false;      // while rewinding, the screen shows the past
   let linkedCard = null;   // a card to open once the board has loaded
 
-  const canEdit = () => board && board.board.role !== 'viewer';
+  const canEdit = () => board && board.board.role !== 'viewer' && !board.board.locked;
   const person = (id, src = board) => src.members.find(m => m.id === id);
   const allCards = (src = board) => src.columns.flatMap(c => c.cards);
   /** Cards in the last column are done. */
@@ -536,7 +550,8 @@
     $('#board-role').textContent = ROLE[b.role];
     $('#board-sub').textContent = b.description || '';
     $$('.board-head .btn').forEach((el) => { el.hidden = false; });
-    $('#edit-board').hidden = !canEdit();
+    $('#edit-board').hidden = !canEdit() && !(b.locked && b.role === 'owner'); // it can still be deleted
+    $('#locked-bar').innerHTML = !b.locked ? '' : `<div class="strip"><p><strong>This board is view-only.</strong> ${b.role === 'owner' ? 'The free plan includes 3 boards, and you own more. Everything is still here, and Pro opens it up again.' : 'Its owner is on the free plan. Everything is still here.'}</p>${b.role === 'owner' ? '<a href="#settings" class="btn btn-primary">See plans</a>' : ''}</div>`;
     $('#open-members').textContent = `Members (${members.length})`;
     renderOnline();
     $('#board-timeline').innerHTML = activity.map(timelineRow).join('') || '<li class="muted">Changes to this board will show up here.</li>';
@@ -1206,7 +1221,7 @@
 
   function renderMembers() {
     const owner = board.board.role === 'owner';
-    memberForm.hidden = !owner;
+    memberForm.hidden = !owner || board.board.locked;
     $('#leave-board').hidden = owner;
     $('#member-guide').hidden = !canEdit();
     if ($('#member-list').contains(document.activeElement) && document.activeElement.tagName === 'SELECT') return;

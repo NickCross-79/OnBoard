@@ -7,6 +7,14 @@
   const { $, $$, esc, plural, api, toast, onSubmit, clearErrors, showErrors, confirmFirst, canEdit } = window.OB;
   const options = (list, value) => list.map(([v, name]) => `<option value="${esc(v)}"${String(v) === String(value) ? ' selected' : ''}>${esc(name)}</option>`).join('');
 
+  /** Show what Pro adds in place of a form the board's plan doesn't cover. */
+  function needsPro(note, hide) {
+    const { board: { pro, role } } = window.OB.board;
+    $(note).hidden = pro;
+    hide.hidden = !pro;
+    if (!pro) $('[data-plans]', $(note)).hidden = role !== 'owner';
+  }
+
   /* ─── Automations ─────────────────────────────────────── */
   const rulesDlg = $('#rules-dialog');
   const ruleForm = $('#rule-form');
@@ -58,6 +66,7 @@
     clearErrors(ruleForm);
     ruleForm.elements.columnId.innerHTML = options(window.OB.board.columns.map(c => [c.id, c.name]), window.OB.board.columns.at(-1)?.id);
     drawRuleForm();
+    needsPro('#rules-pro', ruleForm);
     $('#rule-list').innerHTML = '<li class="muted">Loading…</li>';
     rulesDlg.showModal();
     loadRules();
@@ -91,6 +100,7 @@
     clearErrors(intake);
     try {
       drawForm(await api('GET', `form?board=${window.OB.boardId}`));
+      needsPro('#form-pro', intake);
       formDlg.showModal();
     } catch (err) { toast(err.message, true); }
   });
